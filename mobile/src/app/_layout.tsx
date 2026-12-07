@@ -42,6 +42,7 @@ export default function RootLayout() {
             <Stack.Screen name="checkin" options={{ presentation: "fullScreenModal", animation: "slide_from_bottom" }} />
             <Stack.Screen name="focus" options={{ presentation: "fullScreenModal", animation: "slide_from_bottom" }} />
             <Stack.Screen name="chat" options={{ animation: "slide_from_right" }} />
+            <Stack.Screen name="me" options={{ animation: "slide_from_right" }} />
             <Stack.Screen name="story" options={{ animation: "slide_from_right" }} />
           </Stack>
         </StoreProvider>

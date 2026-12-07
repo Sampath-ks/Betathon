@@ -1,11 +1,11 @@
 import { Redirect, Tabs } from "expo-router";
 import { ActivityIndicator, View } from "react-native";
-import Svg, { Circle, Line, Path, Rect } from "react-native-svg";
+import Svg, { Circle, Line, Path } from "react-native-svg";
 import { useAutoTracking } from "@/lib/sensors";
 import { useStore } from "@/lib/store";
 import { colors, fonts } from "@/lib/theme";
 
-type IconName = "twin" | "day" | "food" | "future" | "me";
+type IconName = "twin" | "day" | "food" | "future";
 
 /** Thin 1.4px line icons drawn to match the hairlines used across the app. */
 function TabIcon({ name, color }: { name: IconName; color: string }) {
@@ -35,13 +35,6 @@ function TabIcon({ name, color }: { name: IconName; color: string }) {
         <>
           <Path d="M3 18 Q8 17 11 12 T21 5" {...s} />
           <Path d="M16 5 H21 V10" {...s} />
-        </>
-      ) : null}
-      {name === "me" ? (
-        <>
-          <Rect x={4} y={3.5} width={16} height={17} rx={1.5} {...s} />
-          <Circle cx={12} cy={10} r={2.8} {...s} />
-          <Path d="M7.5 17.5 Q12 13.5 16.5 17.5" {...s} />
         </>
       ) : null}
     </Svg>
@@ -75,11 +68,10 @@ export default function TabLayout() {
         tabBarLabelStyle: { fontSize: 10, fontFamily: fonts.mono, letterSpacing: 1, textTransform: "uppercase" },
       }}
     >
-      <Tabs.Screen name="index" options={{ title: "Twin", tabBarIcon: icon("twin") }} />
+      <Tabs.Screen name="index" options={{ title: "Body", tabBarIcon: icon("twin") }} />
       <Tabs.Screen name="day" options={{ title: "Day", tabBarIcon: icon("day") }} />
       <Tabs.Screen name="food" options={{ title: "Food", tabBarIcon: icon("food") }} />
       <Tabs.Screen name="future" options={{ title: "Future", tabBarIcon: icon("future") }} />
-      <Tabs.Screen name="me" options={{ title: "Me", tabBarIcon: icon("me") }} />
     </Tabs>
   );
 }

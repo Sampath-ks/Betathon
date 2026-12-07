@@ -1,15 +1,14 @@
 import Slider from "@react-native-community/slider";
 import { useMemo, useState } from "react";
 import { Pressable, Text, View } from "react-native";
+import { Icon, type IconKey } from "@/components/Icon";
 import { PixelTwin } from "@/components/PixelTwin";
-import { Bar, Body, Button, Card, H1, H2, Label, Row, Screen, Stat } from "@/components/ui";
-import { dateKey } from "@/lib/demo";
-import { computeSystems, currentPath, projectFuture, twinMood, twinScore } from "@/lib/engine";
+import { Body, H1, Label, Row, Screen } from "@/components/ui";
+import { currentPath, projectFuture, twinMood, twinScore } from "@/lib/engine";
 import type { FutureInputs } from "@/lib/engine";
 import { defaultSprite } from "@/lib/pixel";
 import { useStore } from "@/lib/store";
-import { SYSTEM_META, colors, mono, scoreColor } from "@/lib/theme";
-import { SYSTEM_KEYS } from "@/lib/types";
+import { colors, fonts, scoreColor } from "@/lib/theme";
 
 const HORIZONS = [
   { days: 30, label: "30 days" },
@@ -19,20 +18,23 @@ const HORIZONS = [
 
 const BETTER: FutureInputs = { sleep: 8, steps: 10000, sugar: 25, screen: 2.5, workouts: 4 };
 
-const SLIDERS: { key: keyof FutureInputs; label: string; min: number; max: number; step: number; fmt: (v: number) => string }[] = [
-  { key: "sleep", label: "😴 Sleep", min: 4, max: 10, step: 0.5, fmt: (v) => `${v}h` },
-  { key: "steps", label: "🚶 Steps", min: 1000, max: 16000, step: 500, fmt: (v) => v.toLocaleString() },
-  { key: "sugar", label: "🍩 Sugar", min: 10, max: 120, step: 5, fmt: (v) => `${v}g` },
-  { key: "screen", label: "📱 Screen", min: 1, max: 10, step: 0.5, fmt: (v) => `${v}h` },
-  { key: "workouts", label: "🏋️ Workouts", min: 0, max: 7, step: 1, fmt: (v) => `${v}/wk` },
+const SLIDERS: { key: keyof FutureInputs; icon: IconKey; label: string; min: number; max: number; step: number; fmt: (v: number) => string }[] = [
+  { key: "sleep", icon: "sleep", label: "Sleep", min: 4, max: 10, step: 0.5, fmt: (v) => `${v} h` },
+  { key: "steps", icon: "steps", label: "Steps", min: 1000, max: 16000, step: 500, fmt: (v) => v.toLocaleString() },
+  { key: "sugar", icon: "sugar", label: "Sugar", min: 10, max: 120, step: 5, fmt: (v) => `${v} g` },
+  { key: "screen", icon: "phone", label: "Screen", min: 1, max: 10, step: 0.5, fmt: (v) => `${v} h` },
+  { key: "workouts", icon: "workout", label: "Workouts", min: 0, max: 7, step: 1, fmt: (v) => `${v} / wk` },
 ];
 
-const EXPERIMENTS = [
-  { id: "no-screen", title: "📵 No screens after 11pm", target: "recovery" },
-  { id: "walk", title: "🚶 10k steps every day", target: "heart" },
-  { id: "sugar", title: "🍩 No added sugar", target: "metabolism" },
-  { id: "sleep", title: "😴 Lights out by 11pm", target: "recovery" },
-];
+function Figure({ title, score, children }: { title: string; score: number; children: React.ReactNode }) {
+  return (
+    <View style={{ alignItems: "center", gap: 4 }}>
+      {children}
+      <Text style={{ fontFamily: fonts.mono, fontSize: 10.5, letterSpacing: 1.2, color: colors.textDim }}>{title.toUpperCase()}</Text>
+      <Text style={{ fontFamily: fonts.serif, fontSize: 30, color: scoreColor(score) }}>{score}</Text>
+    </View>
+  );
+}
 
 export default function FutureScreen() {
   const store = useStore();
@@ -47,100 +49,72 @@ export default function FutureScreen() {
   const future = projectFuture(systems, inputs, profile, days);
   const nowMood = twinMood(today, systems);
   const nowScore = twinScore(systems);
-  const futureAura = future.score >= 72 ? colors.good : future.score >= 55 ? colors.accent : colors.bad;
-  const exp = state.experiment;
-
-  const experimentProgress = (() => {
-    if (!exp) return null;
-    const start = new Date(exp.startDate);
-    const elapsed = Math.min(exp.days, Math.floor((Date.now() - start.getTime()) / 86400000) + 1);
-    const since = history.filter((d) => d.date >= dateKey(start));
-    const avg = since.length
-      ? Math.round(since.reduce((s, d) => s + twinScore(computeSystems(d, profile)), 0) / since.length)
-      : exp.baseline;
-    return { elapsed, avg, delta: avg - exp.baseline };
-  })();
+  const futureAura = future.score >= 72 ? colors.good : future.score >= 55 ? colors.warn : colors.bad;
+  const horizon = HORIZONS.find((h) => h.days === days)?.label ?? "";
+  const onBetter = (Object.keys(BETTER) as (keyof FutureInputs)[]).every((k) => inputs[k] === BETTER[k]);
 
   return (
     <Screen>
-      <Label>What if?</Label>
-      <H1>Future self</H1>
-      <Body dim>Move the sliders and watch your twin change. Today on the left, future you on the right.</Body>
+      <View style={{ gap: 4 }}>
+        <Label>What if?</Label>
+        <H1>Future you</H1>
+      </View>
 
-      <Card style={{ backgroundColor: colors.bgSoft }}>
-        <Row style={{ justifyContent: "space-around", alignItems: "flex-end" }}>
-          <View style={{ alignItems: "center", gap: 6 }}>
-            <PixelTwin sprite={sprite} height={200} aura={nowMood.aura} slouch={nowMood.slouch} bobMs={nowMood.bobMs} ghost />
-            <Text style={{ color: colors.textDim, fontWeight: "700" }}>Today</Text>
-            <Text style={{ color: scoreColor(nowScore), fontFamily: mono, fontWeight: "800", fontSize: 18 }}>{nowScore}</Text>
-          </View>
-          <Text style={{ color: colors.textFaint, fontSize: 26, marginBottom: 80 }}>→</Text>
-          <View style={{ alignItems: "center", gap: 6 }}>
-            <PixelTwin
-              sprite={sprite}
-              height={200}
-              aura={futureAura}
-              slouch={future.slouch}
-              waistScale={future.waistScale}
-              glow={future.score / 100}
-              bubble={future.score >= 72 ? "✨" : future.score < 55 ? "😵" : ""}
-              bobMs={future.score >= 72 ? 1100 : 2200}
-            />
-            <Text style={{ color: colors.text, fontWeight: "700" }}>In {HORIZONS.find((h) => h.days === days)?.label}</Text>
-            <Text style={{ color: scoreColor(future.score), fontFamily: mono, fontWeight: "800", fontSize: 18 }}>{future.score}</Text>
-          </View>
-        </Row>
-        <Text style={{ color: futureAura, fontWeight: "800", textAlign: "center", fontSize: 16 }}>{future.headline}</Text>
-      </Card>
-
-      <Row>
-        {HORIZONS.map((h) => (
-          <Pressable
-            key={h.days}
-            onPress={() => setDays(h.days)}
-            style={{ flex: 1, padding: 10, borderRadius: 12, alignItems: "center", backgroundColor: days === h.days ? colors.accent : colors.card, borderWidth: 1, borderColor: colors.border }}
-          >
-            <Text style={{ color: colors.text, fontWeight: "700" }}>{h.label}</Text>
-          </Pressable>
-        ))}
+      <Row style={{ justifyContent: "space-around", alignItems: "flex-end", marginTop: 4 }}>
+        <Figure title="Today" score={nowScore}>
+          <PixelTwin sprite={sprite} height={180} aura={nowMood.aura} slouch={nowMood.slouch} bobMs={nowMood.bobMs} ghost />
+        </Figure>
+        <View style={{ marginBottom: 70 }}>
+          <Icon name="arrow" size={20} color={colors.textFaint} />
+        </View>
+        <Figure title={`In ${horizon}`} score={future.score}>
+          <PixelTwin
+            sprite={sprite}
+            height={180}
+            aura={futureAura}
+            slouch={future.slouch}
+            waistScale={future.waistScale}
+            glow={future.score / 100}
+            bobMs={future.score >= 72 ? 1100 : 2200}
+          />
+        </Figure>
       </Row>
 
-      <Card>
-        <Row>
-          <Stat label="Body age" value={`${future.bodyAge}`} sub={`you are ${profile.age}`} color={future.bodyAge <= profile.age ? colors.good : colors.bad} />
-          <Stat
-            label="Weight"
-            value={`${future.weightDeltaKg > 0 ? "+" : ""}${future.weightDeltaKg}kg`}
-            color={future.weightDeltaKg > 1 ? colors.warn : future.weightDeltaKg < -0.5 ? colors.good : colors.text}
-          />
-          <Stat label="Posture" value={future.slouch > 0.5 ? "Slumped" : future.slouch > 0.25 ? "Rounded" : "Upright"} />
-        </Row>
-        {SYSTEM_KEYS.map((k) => (
-          <View key={k} style={{ gap: 3 }}>
-            <Row style={{ justifyContent: "space-between" }}>
-              <Text style={{ color: colors.text, fontSize: 13 }}>{SYSTEM_META[k].emoji} {SYSTEM_META[k].label}</Text>
-              <Text style={{ color: colors.textDim, fontFamily: mono, fontSize: 12 }}>
-                {systems[k].score} → <Text style={{ color: scoreColor(future.systems[k]), fontWeight: "800" }}>{future.systems[k]}</Text>
-              </Text>
-            </Row>
-            <Bar value={future.systems[k]} color={scoreColor(future.systems[k])} height={5} />
-          </View>
-        ))}
-      </Card>
+      <Text style={{ fontFamily: fonts.serifItalic, fontSize: 20, color: colors.text, textAlign: "center" }}>{future.headline}</Text>
+      <Text style={{ fontFamily: fonts.mono, fontSize: 11.5, color: colors.textDim, textAlign: "center" }}>
+        BODY AGE {future.bodyAge} · WEIGHT {future.weightDeltaKg > 0 ? "+" : ""}
+        {future.weightDeltaKg} KG
+      </Text>
 
-      <Card>
+      {/* Horizon: one segmented control */}
+      <Row gap={0} style={{ borderWidth: 1, borderColor: colors.text, borderRadius: 8, overflow: "hidden" }}>
+        {HORIZONS.map((h) => {
+          const on = days === h.days;
+          return (
+            <Pressable key={h.days} onPress={() => setDays(h.days)} style={{ flex: 1, paddingVertical: 9, alignItems: "center", backgroundColor: on ? colors.text : "transparent" }}>
+              <Text style={{ fontFamily: fonts.sansMedium, fontSize: 13, color: on ? colors.bg : colors.text }}>{h.label}</Text>
+            </Pressable>
+          );
+        })}
+      </Row>
+
+      <View style={{ gap: 6 }}>
         <Row style={{ justifyContent: "space-between" }}>
-          <Label>Your habits</Label>
-          <Row gap={6}>
-            <Button title="My path" small variant="ghost" onPress={() => setInputs(path)} />
-            <Button title="Better path" small onPress={() => setInputs(BETTER)} />
-          </Row>
+          <Label>If you keep these habits</Label>
+          <Pressable hitSlop={8} onPress={() => setInputs(onBetter ? path : BETTER)}>
+            <Text style={{ fontFamily: fonts.sans, fontSize: 13, color: colors.accent, textDecorationLine: "underline" }}>
+              {onBetter ? "Back to my path" : "Show a better path"}
+            </Text>
+          </Pressable>
         </Row>
         {SLIDERS.map((s) => (
           <View key={s.key}>
             <Row style={{ justifyContent: "space-between" }}>
-              <Body>{s.label}</Body>
-              <Text style={{ color: colors.text, fontFamily: mono, fontWeight: "800" }}>{s.fmt(inputs[s.key])}</Text>
+              <Row gap={10}>
+                <Icon name={s.icon} size={17} color={colors.textDim} />
+                <Body>{s.label}</Body>
+              </Row>
+              <Text style={{ color: colors.text, fontFamily: fonts.mono, fontSize: 13 }}>{s.fmt(inputs[s.key])}</Text>
             </Row>
             <Slider
               minimumValue={s.min}
@@ -148,44 +122,14 @@ export default function FutureScreen() {
               step={s.step}
               value={inputs[s.key]}
               onValueChange={(v) => setInputs((p) => ({ ...p, [s.key]: v }))}
-              minimumTrackTintColor={colors.accent}
+              minimumTrackTintColor={colors.text}
               maximumTrackTintColor={colors.border}
-              thumbTintColor={colors.accent2}
+              thumbTintColor={colors.text}
             />
           </View>
         ))}
-        <Body dim style={{ fontSize: 11 }}>Projection blends your current scores toward the habit target over ~3 weeks of adaptation. A wellness estimate, not a medical forecast.</Body>
-      </Card>
-
-      <H2>7-day body experiment</H2>
-      {exp && experimentProgress ? (
-        <Card style={{ borderColor: colors.accent2 }}>
-          <Body style={{ fontWeight: "800" }}>{exp.title}</Body>
-          <Body dim>Day {experimentProgress.elapsed} of {exp.days}</Body>
-          <Bar value={experimentProgress.elapsed} max={exp.days} color={colors.accent2} />
-          <Row>
-            <Stat label="Before" value={`${exp.baseline}`} />
-            <Stat label="Now (avg)" value={`${experimentProgress.avg}`} color={scoreColor(experimentProgress.avg)} />
-            <Stat label="Change" value={`${experimentProgress.delta >= 0 ? "+" : ""}${experimentProgress.delta}`} color={experimentProgress.delta >= 0 ? colors.good : colors.bad} />
-          </Row>
-          <Button title="End experiment" small variant="ghost" onPress={() => store.setExperiment(null)} />
-        </Card>
-      ) : (
-        <Card>
-          <Body dim>Pick one change. Your twin measures the before and after.</Body>
-          {EXPERIMENTS.map((e) => (
-            <Button
-              key={e.id}
-              title={e.title}
-              variant="soft"
-              small
-              onPress={() =>
-                store.setExperiment({ id: e.id, title: e.title, startDate: new Date().toISOString(), days: 7, baseline: nowScore })
-              }
-            />
-          ))}
-        </Card>
-      )}
+        <Text style={{ fontFamily: fonts.sans, fontSize: 11, color: colors.textFaint }}>A wellness estimate, not a medical forecast.</Text>
+      </View>
     </Screen>
   );
 }

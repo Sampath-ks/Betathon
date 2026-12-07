@@ -2,15 +2,16 @@ import { CameraView, useCameraPermissions } from "expo-camera";
 import type { BarcodeScanningResult } from "expo-camera";
 import * as ImagePicker from "expo-image-picker";
 import { useMemo, useRef, useState } from "react";
-import { ActivityIndicator, Alert, Modal, Pressable, ScrollView, Text, TextInput, View } from "react-native";
+import { ActivityIndicator, Alert, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { Body, Button, Card, H1, H2, Label, Pill, Ring, Row, Screen } from "@/components/ui";
+import { Icon } from "@/components/Icon";
+import { Bar, Body, Button, Card, H1, H2, IconAction, Label, Pill, Row, Screen } from "@/components/ui";
 import { NutritionPanel } from "@/components/widgets";
 import { analyzeFood, prepareImage } from "@/lib/ai";
 import { dayNutrients, hourOf, clock } from "@/lib/engine";
 import { FOOD_DB, NUTRIENT_META, buildMeal, dailyTargets, fromOpenFoodFacts, scaleItem, sumNutrients } from "@/lib/nutrition";
 import { useStore } from "@/lib/store";
-import { colors, mono, scoreColor } from "@/lib/theme";
+import { colors, fonts, scoreColor } from "@/lib/theme";
 import type { FoodItem, Meal, Nutrients } from "@/lib/types";
 
 interface DraftItem {
@@ -45,6 +46,7 @@ export default function FoodScreen() {
   const [pickerOpen, setPickerOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [expanded, setExpanded] = useState<string | null>(null);
+  const [showAll, setShowAll] = useState(false);
   const camRef = useRef<CameraView>(null);
   const scanned = useRef(false);
 
@@ -132,6 +134,7 @@ export default function FoodScreen() {
     setDraft(null);
   };
 
+  const glyColor = draftMeal?.glycemic === "spike" ? colors.bad : draftMeal?.glycemic === "low" ? colors.good : colors.warn;
   const pct = Math.min(100, Math.round((totals.calories / targets.calories) * 100));
 
   return (
@@ -181,47 +184,53 @@ export default function FoodScreen() {
       ) : null}
 
       {draftMeal && draftTotals ? (
-        <Card style={{ borderColor: colors.accent }}>
+        <Card>
           <Row style={{ justifyContent: "space-between" }}>
             <H2 style={{ flex: 1 }}>{draftMeal.name}</H2>
             <Pill text={`Score ${draftMeal.score}`} color={scoreColor(draftMeal.score)} />
           </Row>
           {draft!.items.map((it, idx) => (
-            <View key={idx} style={{ gap: 6, paddingVertical: 6, borderBottomWidth: 1, borderBottomColor: colors.border }}>
+            <View key={idx} style={{ gap: 8, paddingVertical: 8, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border }}>
               <Row style={{ justifyContent: "space-between" }}>
-                <Body style={{ fontWeight: "700", flex: 1 }}>{it.base.name}</Body>
-                <Text style={{ color: colors.textDim, fontFamily: mono }}>{Math.round(it.base.calories * it.factor)} kcal</Text>
+                <Body style={{ fontFamily: fonts.sansMedium, flex: 1 }}>{it.base.name}</Body>
+                <Text style={{ color: colors.textDim, fontFamily: fonts.mono, fontSize: 12 }}>{Math.round(it.base.calories * it.factor)} kcal</Text>
               </Row>
               <Row gap={6}>
-                <Text style={{ color: colors.textFaint, fontSize: 12, flex: 1 }}>{it.base.portion} · {Math.round(it.base.grams * it.factor)}g</Text>
+                <Text style={{ color: colors.textFaint, fontSize: 12, flex: 1, fontFamily: fonts.sans }}>{Math.round(it.base.grams * it.factor)} g</Text>
                 {FACTORS.map((f) => (
                   <Pressable
                     key={f}
                     onPress={() => setDraft((d) => d && { ...d, items: d.items.map((x, j) => (j === idx ? { ...x, factor: f } : x)) })}
-                    style={{ paddingHorizontal: 9, paddingVertical: 4, borderRadius: 8, backgroundColor: it.factor === f ? colors.accent : colors.cardHi }}
+                    style={{ minWidth: 30, alignItems: "center", paddingVertical: 4, borderRadius: 6, backgroundColor: it.factor === f ? colors.text : "transparent" }}
                   >
-                    <Text style={{ color: colors.text, fontWeight: "700", fontSize: 12 }}>{FACTOR_LABEL[f]}</Text>
+                    <Text style={{ color: it.factor === f ? colors.bg : colors.textDim, fontFamily: fonts.mono, fontSize: 11.5 }}>{FACTOR_LABEL[f]}</Text>
                   </Pressable>
                 ))}
-                <Pressable onPress={() => setDraft((d) => d && { ...d, items: d.items.filter((_, j) => j !== idx) })}>
-                  <Text style={{ fontSize: 16 }}>🗑</Text>
+                <Pressable hitSlop={8} onPress={() => setDraft((d) => d && { ...d, items: d.items.filter((_, j) => j !== idx) })} style={{ paddingLeft: 6 }}>
+                  <Icon name="trash" size={16} color={colors.textDim} />
                 </Pressable>
               </Row>
             </View>
           ))}
-          <Button title="+ Add another item" small variant="ghost" onPress={() => setPickerOpen(true)} />
-          <NutritionPanel n={draftTotals} targets={targets} />
-          <Card style={{ backgroundColor: colors.bgSoft }}>
-            <Label>⚡ What this meal will do to you</Label>
-            <Body>{draftMeal.impact}</Body>
-            <Pill
-              text={draftMeal.glycemic === "spike" ? "🔺 Fast blood-sugar spike" : draftMeal.glycemic === "low" ? "🟢 Low blood-sugar impact" : "🟡 Steady release"}
-              color={draftMeal.glycemic === "spike" ? colors.bad : draftMeal.glycemic === "low" ? colors.good : colors.warn}
-            />
-            {draftMeal.tips.map((t) => (
-              <Body key={t} dim style={{ fontSize: 13 }}>💡 {t}</Body>
-            ))}
-          </Card>
+          <Pressable onPress={() => setPickerOpen(true)} style={{ flexDirection: "row", alignItems: "center", gap: 6, paddingVertical: 4 }}>
+            <Icon name="plus" size={16} color={colors.textDim} />
+            <Body dim>Add another item</Body>
+          </Pressable>
+          <Row gap={8} style={{ alignItems: "flex-start" }}>
+            <Icon name="pulse" size={16} color={glyColor} />
+            <View style={{ flex: 1, gap: 4 }}>
+              <Body>{draftMeal.impact}</Body>
+              <Text style={{ fontFamily: fonts.mono, fontSize: 11, color: glyColor }}>
+                {draftMeal.glycemic === "spike" ? "FAST SUGAR SPIKE" : draftMeal.glycemic === "low" ? "LOW SUGAR IMPACT" : "STEADY RELEASE"}
+              </Text>
+            </View>
+          </Row>
+          {draftMeal.tips.slice(0, 2).map((t) => (
+            <Row key={t} gap={8} style={{ alignItems: "flex-start" }}>
+              <Icon name="tip" size={16} color={colors.textDim} />
+              <Body dim style={{ flex: 1, fontSize: 13 }}>{t}</Body>
+            </Row>
+          ))}
           <Row>
             <Button title="Save meal" onPress={saveDraft} disabled={!draftMeal.items.length} style={{ flex: 1 }} />
             <Button title="Discard" variant="ghost" onPress={() => setDraft(null)} />
@@ -230,50 +239,44 @@ export default function FoodScreen() {
       ) : null}
 
       {gaps.length ? (
-        <Card style={{ borderColor: colors.warn + "88" }}>
-          <Label>⚠️ Nutrient gaps this week</Label>
-          {gaps.map((g) => (
-            <Body key={g.k}>
-              Low on <Text style={{ fontWeight: "800" }}>{NUTRIENT_META[g.k].label}</Text>: {g.pct}% of daily need on average
-            </Body>
-          ))}
-        </Card>
+        <Row gap={10} style={{ alignItems: "flex-start" }}>
+          <Icon name="dip" size={18} color={colors.warn} />
+          <Body dim style={{ flex: 1 }}>
+            Low this week: {gaps.map((g) => `${NUTRIENT_META[g.k].label} ${g.pct}%`).join(" · ")}
+          </Body>
+        </Row>
       ) : null}
 
-      <H2>Today's meals</H2>
-      {today.meals.length === 0 ? <Body dim>No meals yet. Snap your next plate.</Body> : null}
-      {today.meals.map((m) => {
-        const n = sumNutrients(m.items);
-        const open = expanded === m.id;
-        return (
-          <Card key={m.id} onPress={() => setExpanded(open ? null : m.id)}>
-            <Row style={{ justifyContent: "space-between" }}>
-              <View style={{ flex: 1 }}>
-                <Body style={{ fontWeight: "700" }}>{m.name}</Body>
-                <Text style={{ color: colors.textDim, fontSize: 12 }}>
-                  {clock(hourOf(m.time))} · {Math.round(n.calories)} kcal · P {Math.round(n.protein)}g · C {Math.round(n.carbs)}g · F {Math.round(n.fat)}g
-                </Text>
-              </View>
-              <Pill text={`${m.score}`} color={scoreColor(m.score)} />
-            </Row>
-            {open ? (
-              <>
-                <Body dim style={{ fontSize: 13 }}>{m.items.map((i) => `${i.name} (${i.portion})`).join(", ")}</Body>
-                <NutritionPanel n={n} targets={targets} />
-                <Body style={{ color: colors.accent2 }}>⚡ {m.impact}</Body>
-                <Button title="Delete meal" small variant="danger" onPress={() => store.removeMeal(m.id)} />
-              </>
-            ) : null}
-          </Card>
-        );
-      })}
-
-      {today.meals.length ? (
-        <Card>
-          <Label>Today's full nutrition</Label>
-          <NutritionPanel n={totals} targets={targets} />
-        </Card>
-      ) : null}
+      <View style={{ gap: 2, marginTop: 8 }}>
+        <Label>Today's meals</Label>
+        {today.meals.length === 0 ? <Body dim style={{ paddingVertical: 8 }}>Nothing logged yet.</Body> : null}
+        {today.meals.map((m) => {
+          const n = sumNutrients(m.items);
+          const open = expanded === m.id;
+          return (
+            <View key={m.id} style={{ borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border }}>
+              <Pressable onPress={() => setExpanded(open ? null : m.id)} style={{ flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 12 }}>
+                <Text style={{ fontFamily: fonts.mono, fontSize: 11.5, color: colors.textDim, width: 46 }}>{clock(hourOf(m.time))}</Text>
+                <View style={{ flex: 1 }}>
+                  <Body style={{ fontFamily: fonts.sansMedium }}>{m.name}</Body>
+                  <Text style={{ color: colors.textDim, fontSize: 12, fontFamily: fonts.sans }}>{Math.round(n.calories)} kcal · P {Math.round(n.protein)}g</Text>
+                </View>
+                <Text style={{ fontFamily: fonts.serif, fontSize: 22, color: scoreColor(m.score) }}>{m.score}</Text>
+              </Pressable>
+              {open ? (
+                <View style={{ gap: 10, paddingBottom: 14 }}>
+                  <Body dim style={{ fontSize: 13 }}>{m.items.map((i) => `${i.name} (${i.portion})`).join(", ")}</Body>
+                  <Body style={{ fontSize: 13 }}>{m.impact}</Body>
+                  <Pressable onPress={() => store.removeMeal(m.id)} style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+                    <Icon name="trash" size={15} color={colors.bad} />
+                    <Text style={{ color: colors.bad, fontFamily: fonts.sans, fontSize: 13 }}>Delete meal</Text>
+                  </Pressable>
+                </View>
+              ) : null}
+            </View>
+          );
+        })}
+      </View>
 
       <Modal visible={camMode !== null} animationType="slide" onRequestClose={() => setCamMode(null)}>
         <View style={{ flex: 1, backgroundColor: "#000" }}>
@@ -286,45 +289,55 @@ export default function FoodScreen() {
               onBarcodeScanned={camMode === "barcode" ? onBarcode : undefined}
             />
           ) : null}
-          <SafeAreaView edges={["bottom"]} style={{ position: "absolute", bottom: 0, left: 0, right: 0, padding: 16, gap: 10 }}>
-            <Text style={{ color: "#fff", textAlign: "center", fontWeight: "700" }}>
+          <SafeAreaView edges={["bottom"]} style={{ position: "absolute", bottom: 0, left: 0, right: 0, padding: 20, gap: 18, alignItems: "center" }}>
+            <Text style={{ color: "#fff", fontFamily: fonts.sans }}>
               {camMode === "barcode" ? "Point at the barcode" : "Fit the whole plate in frame"}
             </Text>
-            <Row>
-              <Button title="Cancel" variant="soft" onPress={() => setCamMode(null)} style={{ flex: 1 }} />
-              {camMode === "photo" ? <Button title="📸 Snap" onPress={snap} style={{ flex: 2 }} /> : null}
+            <Row gap={40} style={{ alignItems: "center" }}>
+              <Pressable onPress={() => setCamMode(null)} hitSlop={12} style={{ width: 48, height: 48, borderRadius: 24, alignItems: "center", justifyContent: "center", backgroundColor: "rgba(255,255,255,0.15)" }}>
+                <Icon name="close" size={22} color="#fff" />
+              </Pressable>
+              {camMode === "photo" ? (
+                <Pressable onPress={snap} style={{ width: 72, height: 72, borderRadius: 36, borderWidth: 4, borderColor: "#fff", alignItems: "center", justifyContent: "center" }}>
+                  <View style={{ width: 56, height: 56, borderRadius: 28, backgroundColor: "#fff" }} />
+                </Pressable>
+              ) : null}
+              <View style={{ width: 48 }} />
             </Row>
           </SafeAreaView>
         </View>
       </Modal>
 
       <Modal visible={pickerOpen} animationType="slide" onRequestClose={() => setPickerOpen(false)}>
-        <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg, padding: 16, gap: 10 }}>
+        <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg, padding: 20, gap: 12 }}>
           <Row style={{ justifyContent: "space-between" }}>
             <H2>Add food</H2>
-            <Button title="Close" small variant="ghost" onPress={() => setPickerOpen(false)} />
+            <Pressable hitSlop={12} onPress={() => setPickerOpen(false)}>
+              <Icon name="close" size={22} />
+            </Pressable>
           </Row>
-          <TextInput
-            value={query}
-            onChangeText={setQuery}
-            placeholder="Search dal, roti, biryani…"
-            placeholderTextColor={colors.textFaint}
-            style={{ backgroundColor: colors.card, borderRadius: 12, color: colors.text, padding: 12, borderWidth: 1, borderColor: colors.border }}
-          />
-          <ScrollView contentContainerStyle={{ gap: 8, paddingBottom: 40 }}>
+          <Row gap={8} style={{ borderBottomWidth: 1, borderBottomColor: colors.text, paddingVertical: 6 }}>
+            <Icon name="search" size={18} color={colors.textDim} />
+            <TextInput
+              value={query}
+              onChangeText={setQuery}
+              placeholder="Dal, roti, biryani…"
+              placeholderTextColor={colors.textFaint}
+              style={{ flex: 1, color: colors.text, fontFamily: fonts.sans, fontSize: 16, padding: 0 }}
+            />
+          </Row>
+          <ScrollView contentContainerStyle={{ paddingBottom: 40 }}>
             {FOOD_DB.filter((f) => f.name.toLowerCase().includes(query.toLowerCase())).map((f) => (
               <Pressable
                 key={f.name}
                 onPress={() => addFromList(f)}
-                style={{ backgroundColor: colors.card, borderRadius: 12, padding: 12, borderWidth: 1, borderColor: colors.border }}
+                style={{ paddingVertical: 12, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border }}
               >
                 <Row style={{ justifyContent: "space-between" }}>
-                  <Body style={{ fontWeight: "700" }}>{f.name}</Body>
-                  <Text style={{ color: colors.textDim, fontFamily: mono }}>{f.calories} kcal</Text>
+                  <Body style={{ fontFamily: fonts.sansMedium }}>{f.name}</Body>
+                  <Text style={{ color: colors.textDim, fontFamily: fonts.mono, fontSize: 12 }}>{f.calories} kcal</Text>
                 </Row>
-                <Text style={{ color: colors.textFaint, fontSize: 12 }}>
-                  {f.portion} · P {f.protein}g · C {f.carbs}g · F {f.fat}g · sugar {f.sugar}g
-                </Text>
+                <Text style={{ color: colors.textFaint, fontSize: 12, fontFamily: fonts.sans }}>{f.portion}</Text>
               </Pressable>
             ))}
           </ScrollView>

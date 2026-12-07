@@ -8,6 +8,8 @@ import { View } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { StoreProvider } from "@/lib/store";
+// Defines the background location task; must load before any screen.
+import "@/lib/track";
 import { colors } from "@/lib/theme";
 
 export default function RootLayout() {

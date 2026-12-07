@@ -46,7 +46,10 @@
       [
         "expo-location",
         {
-          "locationWhenInUsePermission": "BodyVerse detects places like the gym to fill in your day automatically."
+          "locationWhenInUsePermission": "BodyVerse detects places like the gym to fill in your day automatically.",
+          "locationAlwaysAndWhenInUsePermission": "BodyVerse maps your walks and runs, even with the app closed, to count your movement.",
+          "isAndroidBackgroundLocationEnabled": true,
+          "isAndroidForegroundServiceEnabled": true
         }
       ]
     ],

@@ -1,0 +1,9 @@
+expo.modules.usagestats.usage-stats-pngs-0 D:\coding\betathon\mobile\modules\usage-stats\android\build\generated\res\pngs\debug
+expo.modules.usagestats.usage-stats-updated_navigation_xml-1 D:\coding\betathon\mobile\modules\usage-stats\android\build\generated\updated_navigation_xml\debug
+expo.modules.usagestats.usage-stats-mergeDebugResources-2 D:\coding\betathon\mobile\modules\usage-stats\android\build\intermediates\incremental\debug\mergeDebugResources\merged.dir
+expo.modules.usagestats.usage-stats-mergeDebugResources-3 D:\coding\betathon\mobile\modules\usage-stats\android\build\intermediates\incremental\debug\mergeDebugResources\stripped.dir
+expo.modules.usagestats.usage-stats-debug-4 D:\coding\betathon\mobile\modules\usage-stats\android\build\intermediates\merged_res\debug\mergeDebugResources
+expo.modules.usagestats.usage-stats-debug-5 D:\coding\betathon\mobile\modules\usage-stats\android\build\intermediates\packaged_res\debug\packageDebugResources
+expo.modules.usagestats.usage-stats-debug-6 D:\coding\betathon\mobile\modules\usage-stats\android\src\debug\res
+expo.modules.usagestats.usage-stats-main-7 D:\coding\betathon\mobile\modules\usage-stats\android\src\main\res
+gradleHome-0 C:\Users\sampa\.gradle

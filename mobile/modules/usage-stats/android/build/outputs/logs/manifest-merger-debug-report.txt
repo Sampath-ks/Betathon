@@ -1,0 +1,30 @@
+-- Merging decision tree log ---
+manifest
+ADDED from D:\coding\betathon\mobile\modules\usage-stats\android\src\main\AndroidManifest.xml:1:1-7:12
+INJECTED from D:\coding\betathon\mobile\modules\usage-stats\android\src\main\AndroidManifest.xml:1:1-7:12
+	package
+		INJECTED from D:\coding\betathon\mobile\modules\usage-stats\android\src\main\AndroidManifest.xml
+	xmlns:tools
+		ADDED from D:\coding\betathon\mobile\modules\usage-stats\android\src\main\AndroidManifest.xml:2:3-49
+	xmlns:android
+		ADDED from D:\coding\betathon\mobile\modules\usage-stats\android\src\main\AndroidManifest.xml:1:11-69
+uses-permission#android.permission.PACKAGE_USAGE_STATS
+ADDED from D:\coding\betathon\mobile\modules\usage-stats\android\src\main\AndroidManifest.xml:4:3-112
+	tools:ignore
+		ADDED from D:\coding\betathon\mobile\modules\usage-stats\android\src\main\AndroidManifest.xml:4:74-109
+	android:name
+		ADDED from D:\coding\betathon\mobile\modules\usage-stats\android\src\main\AndroidManifest.xml:4:20-73
+uses-permission#android.permission.QUERY_ALL_PACKAGES
+ADDED from D:\coding\betathon\mobile\modules\usage-stats\android\src\main\AndroidManifest.xml:6:3-117
+	tools:ignore
+		ADDED from D:\coding\betathon\mobile\modules\usage-stats\android\src\main\AndroidManifest.xml:6:73-114
+	android:name
+		ADDED from D:\coding\betathon\mobile\modules\usage-stats\android\src\main\AndroidManifest.xml:6:20-72
+uses-sdk
+INJECTED from D:\coding\betathon\mobile\modules\usage-stats\android\src\main\AndroidManifest.xml reason: use-sdk injection requested
+INJECTED from D:\coding\betathon\mobile\modules\usage-stats\android\src\main\AndroidManifest.xml
+INJECTED from D:\coding\betathon\mobile\modules\usage-stats\android\src\main\AndroidManifest.xml
+	android:targetSdkVersion
+		INJECTED from D:\coding\betathon\mobile\modules\usage-stats\android\src\main\AndroidManifest.xml
+	android:minSdkVersion
+		INJECTED from D:\coding\betathon\mobile\modules\usage-stats\android\src\main\AndroidManifest.xml

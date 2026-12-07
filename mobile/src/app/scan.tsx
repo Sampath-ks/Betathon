@@ -9,8 +9,11 @@ import Svg, { Circle, Line, Rect } from "react-native-svg";
 import { WebView } from "react-native-webview";
 import type { WebViewMessageEvent } from "react-native-webview";
 import { Icon } from "@/components/Icon";
-import { PixelTwin } from "@/components/PixelTwin";
-import { Bar, Body, Button, Card, H1, H2, Label, Pill, Row, Screen, Stat } from "@/components/ui";
+import { Directory, File, Paths } from "expo-file-system";
+import { Bar, Body, Button, Card, H1, H2, Label, ListRow, Pill, Row, Screen, Stat } from "@/components/ui";
+import { bodyShapeInfo, buildPlan } from "@/lib/plan";
+import { fetchCatalog, inr, recommend } from "@/lib/shop";
+import type { Recommendation } from "@/lib/shop";
 import { prepareImage } from "@/lib/ai";
 import { outlineSprite } from "@/lib/pixel";
 import { BODY_SCANNER_HTML } from "@/lib/scanner-html";
@@ -125,13 +128,26 @@ function ScanFlow({
   modelReady: boolean;
   modelError: string;
 }) {
-  const { state, addScan } = useStore();
+  const { state, addScan, today } = useStore();
+  const [picks, setPicks] = useState<Recommendation[]>([]);
   const [perm, requestPerm] = useCameraPermissions();
   const [phase, setPhase] = useState<Phase>("intro");
   const [facing, setFacing] = useState<CameraType>("front");
   const [count, setCount] = useState(0);
   const [front, setFront] = useState<Shot | null>(null);
   const [result, setResult] = useState<ScanResult | null>(null);
+  // Product picks for the finished scan (shape, goal, posture, health records).
+  useEffect(() => {
+    if (!result || !state.profile) return;
+    let live = true;
+    const plan = buildPlan(state.profile, result.metrics, today, null, new Date(), state.health);
+    fetchCatalog().then((c) => {
+      if (live) setPicks(recommend(c, { plan, face: state.faces?.at(-1) ?? null, health: state.health, headForwardDeg: result.metrics.headForwardDeg }).slice(0, 3));
+    });
+    return () => {
+      live = false;
+    };
+  }, [result, state.profile, state.health, state.faces, today]);
   const [error, setError] = useState("");
   const camRef = useRef<CameraView>(null);
   const { width } = useWindowDimensions();
@@ -191,7 +207,18 @@ function ScanFlow({
 
   const save = () => {
     if (!result || !front) return;
-    addScan({ date: new Date().toISOString(), metrics: result.metrics, sprite: result.sprite, landmarks: result.landmarks });
+    // Keep the front photo: it becomes the real-body view for today and the future.
+    let photoUri: string | undefined;
+    try {
+      const dir = new Directory(Paths.document, "scans");
+      dir.create({ intermediates: true, idempotent: true });
+      const dest = new File(dir, `front-${Date.now()}.jpg`);
+      new File(front.uri).copy(dest);
+      photoUri = dest.uri;
+    } catch {
+      photoUri = undefined;
+    }
+    addScan({ date: new Date().toISOString(), metrics: result.metrics, sprite: result.sprite, landmarks: result.landmarks, photoUri });
     // Straight to what the scan means for him: diet, workout and the timeline.
     router.replace("/plan");
   };
@@ -304,14 +331,19 @@ function ScanFlow({
   const m = result!.metrics;
   const imgW = width - 32 - 32;
   const imgH = front ? imgW * (front.h / front.w) : imgW;
+  const shape = state.profile ? bodyShapeInfo(m, state.profile) : null;
   const whtrLabel = m.waistHeightRatio < 0.5 ? "Healthy range" : m.waistHeightRatio < 0.6 ? "Slightly elevated" : "Elevated";
   return (
     <Screen>
-      <Label>Scan complete</Label>
-      <H1>Meet your twin</H1>
-      <Row style={{ alignItems: "flex-end", justifyContent: "center", gap: 20 }}>
-        <PixelTwin sprite={result!.sprite} height={260} aura={colors.accent2} />
-      </Row>
+      <Label>Scan complete · body shape</Label>
+      <H1>{shape?.name ?? m.bodyShape}</H1>
+      {shape ? (
+        <>
+          <Text style={{ fontFamily: fonts.mono, fontSize: 11, letterSpacing: 1.2, color: colors.textDim }}>{shape.somatotype.toUpperCase()}</Text>
+          <Body dim style={{ fontSize: 14 }}>{shape.meaning}</Body>
+          <Body style={{ fontSize: 14 }}>Focus: {shape.focus}</Body>
+        </>
+      ) : null}
       {front ? (
         <Card>
           <Label>33 body points detected</Label>
@@ -357,6 +389,22 @@ function ScanFlow({
         </Row>
         <Body dim style={{ fontSize: 11 }}>Estimates from photos for tracking change over time, not medical measurements.</Body>
       </Card>
+      {picks.length ? (
+        <View style={{ gap: 4 }}>
+          <H2>Picked for your body</H2>
+          {picks.map(({ product: p, reason }) => (
+            <Row key={p.id} gap={12} style={{ paddingVertical: 10, borderBottomWidth: 0.5, borderBottomColor: colors.border, alignItems: "flex-start" }}>
+              <View style={{ flex: 1, gap: 2 }}>
+                <Text style={{ fontFamily: fonts.sansMedium, fontSize: 14.5, color: colors.text }}>{p.name}</Text>
+                <Text style={{ fontFamily: fonts.sans, fontSize: 12.5, color: colors.accent2 }}>{reason}</Text>
+              </View>
+              <Text style={{ fontFamily: fonts.serif, fontSize: 18, color: colors.text }}>{inr(p.priceInr)}</Text>
+            </Row>
+          ))}
+          <ListRow icon="bag" title="See all picks" detail="Fitness, supplements, skin and devices" onPress={() => router.push("/shop")} />
+          <ListRow icon="face" title="Add a face scan" detail="Skin type, dark circles and tiredness" onPress={() => router.push("/face")} />
+        </View>
+      ) : null}
       <Button title="Save & see my plan" onPress={save} />
       <Button title="Rescan" variant="ghost" onPress={() => { setFront(null); setResult(null); setPhase("front"); }} />
     </Screen>

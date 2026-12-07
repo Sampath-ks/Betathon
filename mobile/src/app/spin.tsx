@@ -12,7 +12,7 @@ import { useStore } from "@/lib/store";
 import { colors, fonts } from "@/lib/theme";
 
 const SECONDS = 12;
-const FRAMES = 36; // one every 10 degrees
+const FRAMES = 60; // one every 6 degrees
 
 type Phase = "view" | "camera" | "processing";
 
@@ -25,7 +25,7 @@ async function extractFrames(videoUri: string, durationMs: number, onProgress: (
   const frames: string[] = [];
   for (let i = 0; i < FRAMES; i++) {
     const time = Math.round((i / FRAMES) * Math.max(1000, durationMs - 300));
-    const { uri } = await VideoThumbnails.getThumbnailAsync(videoUri, { time, quality: 0.75 });
+    const { uri } = await VideoThumbnails.getThumbnailAsync(videoUri, { time, quality: 0.92 });
     const dest = new File(dir, `f-${stamp}-${String(i).padStart(2, "0")}.jpg`);
     new File(uri).move(dest);
     frames.push(dest.uri);
@@ -87,7 +87,7 @@ export default function SpinScreen() {
   if (phase === "camera") {
     return (
       <View style={{ flex: 1, backgroundColor: "#000" }}>
-        <CameraView ref={cam} style={{ flex: 1 }} facing={facing} mode="video" mute />
+        <CameraView ref={cam} style={{ flex: 1 }} facing={facing} mode="video" videoQuality="1080p" mute />
         <SafeAreaView edges={["top", "bottom"]} style={{ position: "absolute", inset: 0, justifyContent: "space-between", padding: 20 }}>
           <Row style={{ justifyContent: "space-between" }}>
             <Pressable hitSlop={12} onPress={() => (recording ? cam.current?.stopRecording() : setPhase("view"))}>

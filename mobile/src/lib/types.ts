@@ -213,3 +213,55 @@ export interface JournalEntry {
 
 /** Best scores for the brain games, keyed by game id. */
 export type BrainScores = Record<string, { best: number; last: number; plays: number; at: string }>;
+
+/** Conditions the plan knows how to adapt to. */
+export type ConditionKey =
+  | "diabetes_t1" | "diabetes_t2" | "prediabetes" | "hypertension" | "high_cholesterol" | "hypothyroid"
+  | "hyperthyroid" | "pcos" | "asthma" | "heart_disease" | "kidney_disease" | "fatty_liver" | "anemia"
+  | "low_vitamin_d" | "low_b12" | "arthritis" | "other";
+
+export interface Condition {
+  key: ConditionKey;
+  label: string;
+  evidence?: string;
+  source: "document" | "manual";
+}
+
+export interface LabValue {
+  name: string;
+  value: string;
+  unit: string;
+  flag: "high" | "low" | "normal";
+}
+
+export interface MedicalDoc {
+  id: string;
+  date: string; // ISO
+  uri?: string;
+  summary: string;
+}
+
+/** Everything the user's documents (or the user) told us about their health. */
+export interface HealthProfile {
+  conditions: Condition[];
+  labs: LabValue[];
+  medications: string[];
+  allergies: string[];
+  restrictions: string[];
+  docs: MedicalDoc[];
+  updatedAt: string;
+}
+
+export type FaceConcernKey =
+  | "acne" | "dark_circles" | "puffiness" | "redness" | "pigmentation" | "dullness" | "oiliness" | "dryness" | "fine_lines";
+
+export interface FaceScan {
+  date: string;
+  photoUri?: string;
+  skinType: "oily" | "dry" | "combination" | "normal";
+  hydration: "low" | "ok" | "good";
+  concerns: { key: FaceConcernKey; severity: 1 | 2 | 3; note: string }[];
+  fatigue: number; // 0..100
+  summary: string;
+  tips: string[];
+}

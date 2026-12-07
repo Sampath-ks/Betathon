@@ -100,6 +100,9 @@ export default function BodyScreen() {
       <View>
         <ListRow icon="plan" title="Your plan" detail="What to eat, which workout, time left" onPress={() => router.push("/plan")} />
         <ListRow icon="spin" title="Body in 360°" detail={state.spin ? "Turn and zoom your recording" : "Record a 12-second turn-around"} onPress={() => router.push("/spin")} />
+        <ListRow icon="face" title="Face scan" detail={state.faces?.length ? "Skin, dark circles, tiredness" : "Skin type and how tired you look"} onPress={() => router.push("/face")} />
+        <ListRow icon="shield" title="Health records" detail={state.health?.conditions.length ? state.health.conditions.map((c) => c.label).join(", ") : "Diabetes, BP, thyroid: upload a report"} onPress={() => router.push("/health")} />
+        <ListRow icon="bag" title="Recommended for you" detail="Products matched to your scans" onPress={() => router.push("/shop")} />
         <ListRow icon="mind" title="Mind" detail="Mood check-in, breathing, grounding, journal" onPress={() => router.push("/mind")} />
         <ListRow icon="games" title="Brain games" detail="Train memory, focus and speed" onPress={() => router.push("/games")} />
       </View>

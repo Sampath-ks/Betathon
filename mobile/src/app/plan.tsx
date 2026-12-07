@@ -2,7 +2,7 @@ import { router } from "expo-router";
 import { useMemo, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { Icon } from "@/components/Icon";
-import { Body, Button, H1, H2, Label, Row, Screen } from "@/components/ui";
+import { Body, Button, H1, H2, Label, ListRow, Row, Screen } from "@/components/ui";
 import { buildPlan } from "@/lib/plan";
 import { useStore } from "@/lib/store";
 import { colors, fonts } from "@/lib/theme";
@@ -30,8 +30,8 @@ export default function PlanScreen() {
   const { state, latestScan, today } = useStore();
   const profile = state.profile!;
   const plan = useMemo(
-    () => buildPlan(profile, latestScan?.metrics ?? null, today, latestScan?.date ?? null),
-    [profile, latestScan, today],
+    () => buildPlan(profile, latestScan?.metrics ?? null, today, latestScan?.date ?? null, new Date(), state.health),
+    [profile, latestScan, today, state.health],
   );
   const [allNutrients, setAllNutrients] = useState(false);
   const shown = allNutrients ? plan.nutrients : plan.nutrients.slice(0, 5);
@@ -47,6 +47,38 @@ export default function PlanScreen() {
       <View style={{ gap: 6 }}>
         <H1>{plan.goalTitle}</H1>
         <Body dim>{plan.why}</Body>
+      </View>
+
+      {plan.shape ? (
+        <Section title="Your body shape">
+          <Row style={{ alignItems: "baseline", justifyContent: "space-between" }}>
+            <Text style={{ fontFamily: fonts.serif, fontSize: 30, color: colors.text }}>{plan.shape.name}</Text>
+            <Text style={{ fontFamily: fonts.mono, fontSize: 11, letterSpacing: 1, color: colors.textDim }}>{plan.shape.somatotype.toUpperCase()}</Text>
+          </Row>
+          <Body dim style={{ fontSize: 13.5 }}>{plan.shape.meaning}</Body>
+          <Body style={{ fontSize: 13.5 }}>Focus: {plan.shape.focus}</Body>
+        </Section>
+      ) : null}
+
+      {plan.changes?.length ? (
+        <Section title="Adjusted for your health">
+          {plan.changes.map((c, i) => (
+            <View key={i} style={styles.row}>
+              <Text style={{ fontFamily: fonts.mono, fontSize: 10, letterSpacing: 1, color: colors.accent }}>{c.condition.toUpperCase()}</Text>
+              <Body style={{ fontSize: 14 }}>{c.what}</Body>
+            </View>
+          ))}
+        </Section>
+      ) : null}
+
+      <View>
+        <ListRow
+          icon="shield"
+          title={state.health?.conditions.length ? "Health records" : "Diabetes or other conditions?"}
+          detail={state.health?.conditions.length ? state.health.conditions.map((c) => c.label).join(", ") : "Upload a report and the plan adapts to it"}
+          onPress={() => router.push("/health")}
+        />
+        <ListRow icon="bag" title="Recommended for you" detail="Products matched to your scan and goals" onPress={() => router.push("/shop")} />
       </View>
 
       {/* The clock: what's left today and how long the whole thing takes */}

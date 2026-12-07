@@ -8,7 +8,9 @@ import { colors } from "@/lib/theme";
 
 /**
  * Light Leaflet map (CARTO Positron tiles over OpenStreetMap data, no API key).
- * Routes are drawn in the app's oxblood; the current position is a small ink dot.
+ * The route is a bold oxblood line on a paper casing, with a start ring, an optional
+ * finish dot and the current position. While recording, only new points are sent to
+ * the page, so long activities stay cheap to draw.
  */
 const HTML = `<!DOCTYPE html><html><head>
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"/>
@@ -16,55 +18,133 @@ const HTML = `<!DOCTYPE html><html><head>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <style>
   html,body,#map{margin:0;height:100%;background:${colors.bg}}
-  .leaflet-tile-pane{filter:sepia(.25) saturate(.7) brightness(1.02)}
-  .leaflet-control-attribution{font:9px sans-serif;background:rgba(242,236,231,.8)!important;color:#6F685F}
+  .leaflet-tile-pane{filter:sepia(.2) saturate(.65) brightness(1.02)}
+  .leaflet-control-attribution{font:9px sans-serif;background:rgba(242,236,231,.85)!important;color:#6F685F}
   .leaflet-control-attribution a{color:#6F685F}
   .leaflet-control-zoom a{color:#1C1B19;background:#F7F3EF;border-color:#D9CFC4}
 </style></head><body><div id="map"></div><script>
-  const map = L.map('map', { zoomControl: true, attributionControl: true }).setView([12.97, 77.59], 13);
+  const ROUTE = '#8E2F28', INK = '#1C1B19', PAPER = '#F7F3EF', FAINT = '#A39A8F';
+  const map = L.map('map', { zoomControl: false, attributionControl: true }).setView([12.97, 77.59], 13);
   L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', {
-    maxZoom: 19, subdomains: 'abcd',
-    attribution: '&copy; OpenStreetMap &copy; CARTO'
+    maxZoom: 19, subdomains: 'abcd', attribution: '&copy; OpenStreetMap &copy; CARTO'
   }).addTo(map);
-  let layers = [], me = null, fitted = false;
-  window.setData = function (d) {
-    layers.forEach(l => map.removeLayer(l)); layers = [];
-    const all = [];
-    (d.segments || []).forEach((seg, i) => {
-      if (seg.length < 2) return;
-      const ll = seg.map(p => [p[0], p[1]]);
-      all.push(...ll);
-      layers.push(L.polyline(ll, { color: d.live && i === d.segments.length - 1 ? '#8E2F28' : '#8E2F28', weight: 4, opacity: .85, lineCap: 'round', lineJoin: 'round' }).addTo(map));
-      layers.push(L.circleMarker(ll[0], { radius: 4, color: '#1C1B19', weight: 1.5, fillColor: '#F7F3EF', fillOpacity: 1 }).addTo(map));
-    });
-    if (d.me) {
-      if (!me) me = L.circleMarker(d.me, { radius: 7, color: '#F7F3EF', weight: 3, fillColor: '#1C1B19', fillOpacity: 1 }).addTo(map);
-      else me.setLatLng(d.me);
-      all.push(d.me);
+  const route = L.layerGroup().addTo(map), ghost = L.layerGroup().addTo(map), marks = L.layerGroup().addTo(map);
+  let lines = [], start = null, finish = null, me = null, halo = null, centred = false, opts = {};
+
+  function bounds() {
+    const ll = [];
+    lines.forEach(l => ll.push(...l.line.getLatLngs()));
+    return ll;
+  }
+  function addSeg(seg) {
+    const ll = seg.map(p => [p[0], p[1]]);
+    const casing = L.polyline(ll, { color: PAPER, weight: 9, opacity: .9, lineCap: 'round', lineJoin: 'round', interactive: false }).addTo(route);
+    const line = L.polyline(ll, { color: ROUTE, weight: 5, opacity: 1, lineCap: 'round', lineJoin: 'round', interactive: false }).addTo(route);
+    lines.push({ casing, line });
+  }
+  function ends() {
+    marks.clearLayers(); start = null; finish = null;
+    const first = lines.find(l => l.line.getLatLngs().length);
+    if (first) start = L.circleMarker(first.line.getLatLngs()[0], { radius: 6, color: INK, weight: 2.5, fillColor: PAPER, fillOpacity: 1 }).addTo(marks);
+    if (opts.finished) {
+      const last = [...lines].reverse().find(l => l.line.getLatLngs().length);
+      if (last) { const pts = last.line.getLatLngs(); finish = L.circleMarker(pts[pts.length - 1], { radius: 6, color: PAPER, weight: 2.5, fillColor: INK, fillOpacity: 1 }).addTo(marks); }
     }
-    if (d.follow && d.me) map.setView(d.me, Math.max(map.getZoom(), 16));
-    else if (all.length && (!fitted || d.refit)) { map.fitBounds(L.latLngBounds(all).pad(0.25), { maxZoom: 17 }); fitted = true; }
+  }
+  function view() {
+    if (opts.follow && opts.me) { map.setView(opts.me, Math.max(map.getZoom(), 16), { animate: true }); centred = true; return; }
+    const ll = bounds();
+    if (opts.fit && ll.length > 1) { map.fitBounds(L.latLngBounds(ll).pad(0.15), { maxZoom: 17, animate: false }); centred = true; return; }
+    if (!centred && opts.me) { map.setView(opts.me, 16, { animate: false }); centred = true; return; }
+    if (!centred && ll.length) { map.fitBounds(L.latLngBounds(ll).pad(0.2), { maxZoom: 17, animate: false }); centred = true; }
+  }
+  function setMe(p, acc) {
+    if (!p) { if (me) { map.removeLayer(me); map.removeLayer(halo); me = halo = null; } return; }
+    if (!me) {
+      halo = L.circle(p, { radius: acc || 0, color: ROUTE, weight: 0, fillColor: ROUTE, fillOpacity: .08, interactive: false }).addTo(map);
+      me = L.circleMarker(p, { radius: 7, color: PAPER, weight: 3, fillColor: ROUTE, fillOpacity: 1 }).addTo(map);
+    } else { me.setLatLng(p); halo.setLatLng(p); halo.setRadius(acc || 0); }
+    me.bringToFront();
+  }
+  window.reset = function (d) {
+    opts = d; route.clearLayers(); ghost.clearLayers(); lines = [];
+    (d.segments || []).forEach(addSeg);
+    (d.background || []).forEach(seg => { if (seg.length > 1) L.polyline(seg.map(p => [p[0], p[1]]), { color: FAINT, weight: 3, opacity: .7, dashArray: '1 6', lineCap: 'round', interactive: false }).addTo(ghost); });
+    if (d.refit) centred = false;
+    ends(); setMe(d.me, d.accuracy); view();
+  };
+  window.extend = function (d) {
+    opts = Object.assign(opts, d.opts);
+    d.tails.forEach((tail, k) => {
+      const i = d.from + k;
+      if (!lines[i]) addSeg(tail);
+      else tail.forEach(p => { lines[i].casing.addLatLng([p[0], p[1]]); lines[i].line.addLatLng([p[0], p[1]]); });
+    });
+    if (!start) ends();
+    setMe(opts.me, opts.accuracy); view();
   };
   window.ReactNativeWebView && window.ReactNativeWebView.postMessage('ready');
 </script></body></html>`;
 
-export function RouteMap({
-  segments, me, follow = false, height,
-}: { segments: TrackPoint[][]; me?: [number, number] | null; follow?: boolean; height: number }) {
+type Props = {
+  /** The route: one array per continuous stretch. */
+  segments: TrackPoint[][];
+  /** Faint dotted context (for example today's all-day track). */
+  background?: TrackPoint[][];
+  me?: [number, number] | null;
+  /** Accuracy of `me` in metres, drawn as a faint halo. */
+  accuracy?: number | null;
+  /** Keep the current position centred (while recording). */
+  follow?: boolean;
+  /** Fit the whole route in view (summaries). */
+  fit?: boolean;
+  /** Mark the end of the route (finished activities). */
+  finished?: boolean;
+  height: number;
+};
+
+/** New points appended since `prev`, or null when the route changed in some other way. */
+function appended(prev: TrackPoint[][], next: TrackPoint[][]) {
+  if (prev.length === 0 && next.length === 0) return { from: 0, tails: [] as TrackPoint[][] };
+  if (prev.length === 0 || next.length < prev.length) return null;
+  for (let i = 0; i < prev.length - 1; i++) if (prev[i] !== next[i]) return null;
+  const i = prev.length - 1;
+  const a = prev[i];
+  const b = next[i];
+  if (b.length < a.length || (a.length > 0 && b[0] !== a[0]) || (a.length > 0 && b[a.length - 1] !== a[a.length - 1])) return null;
+  return { from: i, tails: [b.slice(a.length), ...next.slice(i + 1)] };
+}
+
+export function RouteMap({ segments, background, me, accuracy, follow = false, fit = false, finished = false, height }: Props) {
   const web = useRef<ComponentRef<typeof WebView>>(null);
   const ready = useRef(false);
-  const last = useRef("");
+  const sent = useRef<{ segments: TrackPoint[][]; background?: TrackPoint[][]; fit: boolean; finished: boolean; opts: string } | null>(null);
+  const latest = useRef({ segments, background, me, accuracy, follow, fit, finished });
 
-  const push = () => {
+  const sync = () => {
     if (!ready.current) return;
-    const payload = JSON.stringify({ segments, me: me ?? null, follow, live: follow });
-    if (payload === last.current) return;
-    const refit = last.current === "" ? true : false;
-    last.current = payload;
-    web.current?.injectJavaScript(`window.setData(${JSON.stringify({ segments, me: me ?? null, follow, live: follow, refit })});true;`);
+    const d = latest.current;
+    const opts = { me: d.me ?? null, accuracy: d.accuracy ?? null, follow: d.follow, fit: d.fit, finished: d.finished };
+    const s = sent.current;
+    const same = s && s.background === d.background && s.fit === d.fit && s.finished === d.finished;
+    const diff = same && s ? appended(s.segments, d.segments) : null;
+    const optsKey = JSON.stringify(opts);
+    if (diff && s && diff.tails.every((t) => t.length === 0) && s.opts === optsKey) return; // nothing new
+    if (diff) {
+      web.current?.injectJavaScript(`window.extend(${JSON.stringify({ ...diff, opts })});true;`);
+    } else {
+      const refit = !s || s.fit !== d.fit;
+      web.current?.injectJavaScript(
+        `window.reset(${JSON.stringify({ ...opts, segments: d.segments, background: d.background ?? [], refit })});true;`,
+      );
+    }
+    sent.current = { segments: d.segments, background: d.background, fit: d.fit, finished: d.finished, opts: optsKey };
   };
 
-  useEffect(push);
+  useEffect(() => {
+    latest.current = { segments, background, me, accuracy, follow, fit, finished };
+    sync();
+  });
 
   return (
     <View style={{ height, borderRadius: 4, overflow: "hidden", borderWidth: 1, borderColor: colors.border }}>
@@ -75,8 +155,8 @@ export function RouteMap({
         onMessage={(e: WebViewMessageEvent) => {
           if (e.nativeEvent.data === "ready") {
             ready.current = true;
-            last.current = "";
-            push();
+            sent.current = null;
+            sync();
           }
         }}
         style={{ backgroundColor: colors.bg }}

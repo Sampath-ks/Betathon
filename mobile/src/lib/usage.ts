@@ -64,9 +64,13 @@ interface Span {
 function screenSpans(events: UsageEvent[], from: number, to: number): Span[] {
   const sorted = [...events].sort((a, b) => a.t - b.t);
   const spans: Span[] = [];
-  // If the first screen event inside the window is "off", the screen was already on at `from`.
-  const firstScreen = sorted.find((e) => e.type === "on" || e.type === "off");
-  let cur: Span | null = firstScreen?.type === "off" ? { start: from, end: from, apps: new Map() } : null;
+  // Screen state at `from`: the last screen event before the window decides it. With no
+  // earlier event, fall back to the first one inside: an "off" first means it was on.
+  const isScreen = (e: UsageEvent) => e.type === "on" || e.type === "off";
+  const before = sorted.filter((e) => e.t < from && isScreen(e)).pop();
+  const firstIn = sorted.find((e) => e.t >= from && e.t <= to && isScreen(e));
+  const onAtStart = before ? before.type === "on" : firstIn?.type === "off";
+  let cur: Span | null = onAtStart ? { start: from, end: from, apps: new Map() } : null;
   let fg: { pkg: string; label: string; since: number } | null = null;
 
   const credit = (until: number) => {

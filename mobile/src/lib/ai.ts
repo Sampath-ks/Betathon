@@ -1,7 +1,7 @@
 import Constants from "expo-constants";
 import { ImageManipulator, SaveFormat } from "expo-image-manipulator";
 import { buildMeal } from "./nutrition";
-import type { AppUsage, DayLog, FoodItem, Glycemic, Meal, SystemKey, Systems } from "./types";
+import type { AppUsage, ConditionKey, DayLog, FaceScan, FoodItem, Glycemic, LabValue, Meal, SystemKey, Systems } from "./types";
 
 /** Default server: same machine that serves the Expo bundle, port 8787. */
 export function defaultServerUrl(): string {
@@ -125,4 +125,23 @@ export function dayStory(serverUrl: string, day: DayLog, systems: Systems) {
 export async function askOrgan(serverUrl: string, organ: SystemKey, question: string, context: unknown): Promise<string> {
   const r = await post<{ reply: string }>(serverUrl, "/api/chat", { organ, question, context }, 45000);
   return r.reply;
+}
+
+export type FaceResult = Omit<FaceScan, "date" | "photoUri">;
+/** Selfie skin and fatigue check (wellness, not diagnosis). */
+export function analyzeFace(serverUrl: string, base64: string): Promise<FaceResult> {
+  return post<FaceResult>(serverUrl, "/api/face", { image: base64 }, 60000);
+}
+
+export interface MedicalResult {
+  conditions: { key: ConditionKey; label: string; evidence: string }[];
+  labs: LabValue[];
+  medications: string[];
+  allergies: string[];
+  restrictions: string[];
+  summary: string;
+}
+/** Reads a photographed report or prescription into structured conditions and lab values. */
+export function readMedicalDoc(serverUrl: string, base64: string): Promise<MedicalResult> {
+  return post<MedicalResult>(serverUrl, "/api/medical", { image: base64 }, 90000);
 }

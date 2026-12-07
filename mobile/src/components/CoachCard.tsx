@@ -21,9 +21,9 @@ export function CoachCard() {
 
   const coach = useMemo(() => {
     const profile = state.profile!;
-    const plan = buildPlan(profile, latestScan?.metrics ?? null, today, latestScan?.date ?? null, now);
+    const plan = buildPlan(profile, latestScan?.metrics ?? null, today, latestScan?.date ?? null, now, state.health);
     return buildCoach(profile, today, systems, plan, now);
-  }, [state.profile, latestScan, today, systems, now]);
+  }, [state.profile, state.health, latestScan, today, systems, now]);
 
   return (
     <View style={{ gap: 10 }}>

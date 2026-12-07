@@ -5,7 +5,7 @@ import { defaultServerUrl } from "./ai";
 import { DEMO_PROFILE, dateKey, demoHistory, emptyDay, isDemoProfile } from "./demo";
 import { computeSystems } from "./engine";
 import type {
-  BodyScan, BrainScores, DayLog, JournalEntry, SpinCapture, Experiment, Meal, PendingQuestion, Profile, Settings, Systems,
+  BodyScan, BrainScores, DayLog, FaceScan, HealthProfile, JournalEntry, SpinCapture, Experiment, Meal, PendingQuestion, Profile, Settings, Systems,
 } from "./types";
 
 const STORAGE_KEY = "bodyverse/state/v1";
@@ -23,6 +23,8 @@ export interface AppState {
   spin: SpinCapture | null;
   journal: JournalEntry[];
   brain: BrainScores;
+  health: HealthProfile | null;
+  faces: FaceScan[];
 }
 
 const initialState = (): AppState => ({
@@ -41,6 +43,8 @@ const initialState = (): AppState => ({
   spin: null,
   journal: [],
   brain: {},
+  health: null,
+  faces: [],
 });
 
 interface Store {
@@ -60,6 +64,8 @@ interface Store {
   setSpin: (spin: SpinCapture | null) => void;
   addJournal: (e: JournalEntry) => void;
   recordGame: (game: string, score: number) => void;
+  setHealth: (h: HealthProfile | null) => void;
+  addFace: (f: FaceScan) => void;
   loadDemo: () => void;
   /** Leave demo mode: drop the fake history and start tracking the real user. */
   exitDemo: () => void;
@@ -118,6 +124,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       addScan: (scan: BodyScan) => setState((s) => ({ ...s, scans: [...s.scans, scan] })),
       setSpin: (spin: SpinCapture | null) => setState((s) => ({ ...s, spin })),
       addJournal: (e: JournalEntry) => setState((s) => ({ ...s, journal: [...(s.journal ?? []), e].slice(-200) })),
+      setHealth: (health: HealthProfile | null) => setState((s) => ({ ...s, health })),
+      addFace: (f: FaceScan) => setState((s) => ({ ...s, faces: [...(s.faces ?? []), f].slice(-30) })),
       recordGame: (game: string, score: number) =>
         setState((s) => {
           const prev = (s.brain ?? {})[game];

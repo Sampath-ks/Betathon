@@ -4,7 +4,9 @@
  * Rules are simple and explainable on purpose: every line says why.
  */
 import { NUTRIENT_KEYS, NUTRIENT_META, dailyTargets } from "./nutrition";
-import type { BodyMetrics, DayLog, Nutrients, Profile } from "./types";
+import { applyHealth } from "./health";
+import type { HealthChange } from "./health";
+import type { BodyMetrics, DayLog, HealthProfile, Nutrients, Profile } from "./types";
 
 export type PlanGoal = "lose" | "recomp" | "build";
 
@@ -31,6 +33,33 @@ export interface Plan {
   workout: { days: string; blocks: Exercise[] };
   timeline: { weeks: number; target: string; nextScan: string; daysToNextScan: number };
   today: { stepsLeft: number; proteinLeft: number; hoursToBed: number; caloriesLeft: number };
+  shape: BodyShapeInfo | null;
+  /** What medical conditions changed in this plan, and why. */
+  changes?: HealthChange[];
+}
+
+export interface BodyShapeInfo {
+  name: string;
+  somatotype: "Ectomorph" | "Mesomorph" | "Endomorph";
+  meaning: string;
+  focus: string;
+}
+
+/** Turns the scan ratios into a body shape a person can understand and act on. */
+export function bodyShapeInfo(m: BodyMetrics | null, profile: Profile): BodyShapeInfo | null {
+  if (!m) return null;
+  const bmi = profile.weightKg / (profile.heightCm / 100) ** 2;
+  const somatotype: BodyShapeInfo["somatotype"] =
+    m.waistHeightRatio >= 0.53 || bmi >= 27 ? "Endomorph" : bmi < 20 ? "Ectomorph" : "Mesomorph";
+  const shape = m.bodyShape.split(" (")[0];
+  const SHAPES: Record<string, { meaning: string; focus: string }> = {
+    Apple: { meaning: "Weight sits around the middle. This is the pattern most linked to blood sugar and heart risk, and also the one that responds fastest to walking and less sugar.", focus: "Daily walking, high protein, cut sugar and refined carbs" },
+    "V-shape": { meaning: "Shoulders clearly wider than hips: an athletic frame that carries muscle well.", focus: "Keep legs in step with the upper body; don't skip squats" },
+    Pear: { meaning: "Hips wider than shoulders. Lower-body fat is the least risky kind, and the shoulders can be built up.", focus: "Upper-body strength (rows, presses) and steady cardio" },
+    Rectangle: { meaning: "Shoulders, waist and hips are close in width: a balanced, straight frame.", focus: "Build shoulders and back for a V-taper; keep the waist where it is" },
+  };
+  const info = SHAPES[shape] ?? SHAPES.Rectangle;
+  return { name: shape, somatotype, ...info };
 }
 
 const FOODS: Partial<Record<keyof Nutrients, string>> = {
@@ -61,7 +90,14 @@ function goalFrom(m: BodyMetrics | null, profile: Profile): PlanGoal {
   return "recomp";
 }
 
-export function buildPlan(profile: Profile, metrics: BodyMetrics | null, today: DayLog, lastScanDate: string | null, now = new Date()): Plan {
+export function buildPlan(
+  profile: Profile,
+  metrics: BodyMetrics | null,
+  today: DayLog,
+  lastScanDate: string | null,
+  now = new Date(),
+  health?: HealthProfile | null,
+): Plan {
   const goal = goalFrom(metrics, profile);
   const base = dailyTargets({ ...profile, goal: undefined });
   const calories = Math.round(goal === "lose" ? base.calories - 400 : goal === "build" ? base.calories + 300 : base.calories - 100);
@@ -152,7 +188,7 @@ export function buildPlan(profile: Profile, metrics: BodyMetrics | null, today: 
   const bed = profile.bedtime ?? 23;
   const hoursToBed = +(((bed - nowH + 24) % 24)).toFixed(1);
 
-  return {
+  const plan: Plan = {
     goal,
     goalTitle,
     why,
@@ -167,5 +203,14 @@ export function buildPlan(profile: Profile, metrics: BodyMetrics | null, today: 
       caloriesLeft: Math.max(0, Math.round(calories - consumedCal)),
       hoursToBed,
     },
+    shape: bodyShapeInfo(metrics, profile),
   };
+  const adapted = applyHealth(plan, health, profile);
+  // Protein and calories left follow the adapted targets (kidney disease caps protein).
+  adapted.today = {
+    ...adapted.today,
+    proteinLeft: Math.max(0, Math.round(adapted.targets.protein - consumedProtein)),
+    caloriesLeft: Math.max(0, Math.round(adapted.targets.calories - consumedCal)),
+  };
+  return adapted;
 }

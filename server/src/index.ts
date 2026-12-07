@@ -6,6 +6,7 @@
  * status and the app falls back to its offline estimates.
  *
  * Photo scanning (food photos, screen-time screenshots) uses Gemini.
+ * Face and medical-report scans use Gemini and fall back to Claude vision.
  * Text features (day story, organ chat) use Claude when ANTHROPIC_API_KEY is
  * set, otherwise Gemini.
  */
@@ -56,6 +57,15 @@ interface AskOptions {
 /** Thrown when the upstream AI provider fails, so the route answers 502. */
 class UpstreamError extends Error {}
 
+/** Thrown for a request the route rejects on purpose (e.g. 422 "No face found"). */
+class HttpError extends Error {
+  status: number;
+  constructor(status: number, message: string) {
+    super(message);
+    this.status = status;
+  }
+}
+
 /** One Gemini call; with a schema the reply is constrained to that JSON shape. */
 async function askGemini({ system, text, image, schema, maxTokens = 4000 }: AskOptions): Promise<string> {
   if (!gemini) throw new Error("GEMINI_API_KEY is not set in server/.env");
@@ -94,7 +104,7 @@ async function askGemini({ system, text, image, schema, maxTokens = 4000 }: AskO
 }
 
 /** One Claude call with server-side refusal fallback; returns the reply text. */
-async function askClaude({ system, text, schema, effort = "low", maxTokens = 4000 }: AskOptions): Promise<string> {
+async function askClaude({ system, text, image, schema, effort = "low", maxTokens = 4000 }: AskOptions): Promise<string> {
   if (!claude) throw new Error("ANTHROPIC_API_KEY is not set");
   const response = await claude.beta.messages.create({
     model: CLAUDE_MODEL,
@@ -103,7 +113,22 @@ async function askClaude({ system, text, schema, effort = "low", maxTokens = 400
     fallbacks: "default",
     system,
     output_config: schema ? { effort, format: { type: "json_schema", schema } } : { effort },
-    messages: [{ role: "user", content: [{ type: "text", text }] }],
+    messages: [{
+      role: "user",
+      content: [
+        ...(image
+          ? [{
+              type: "image" as const,
+              source: {
+                type: "base64" as const,
+                media_type: image.mediaType as "image/jpeg" | "image/png" | "image/gif" | "image/webp",
+                data: image.base64,
+              },
+            }]
+          : []),
+        { type: "text" as const, text },
+      ],
+    }],
   });
   if (response.stop_reason === "refusal") {
     throw new UpstreamError("Claude declined this request");
@@ -118,6 +143,18 @@ async function askClaude({ system, text, schema, effort = "low", maxTokens = 400
 /** Photo features always go to Gemini; text features prefer Claude when its key is set. */
 function ask(opts: AskOptions): Promise<string> {
   return opts.image || !claude ? askGemini(opts) : askClaude(opts);
+}
+
+/** Vision with a second opinion: Gemini first, Claude vision if Gemini is off or fails. */
+async function askVision(opts: AskOptions): Promise<string> {
+  if (!gemini) return askClaude(opts);
+  try {
+    return await askGemini(opts);
+  } catch (err) {
+    if (!claude) throw err;
+    console.warn(`[vision] Gemini failed, falling back to Claude: ${err instanceof Error ? err.message.slice(0, 120) : err}`);
+    return askClaude(opts);
+  }
 }
 
 const num = { type: "number" };
@@ -162,12 +199,52 @@ const SCREEN_SCHEMA = obj({
 
 const STORY_SCHEMA = obj({ story: str, insight: str });
 
+const int = { type: "integer" };
+const strList = { type: "array", items: str };
+const enumOf = (values: string[]) => ({ type: "string", enum: values });
+
+const FACE_CONCERNS = [
+  "acne", "dark_circles", "puffiness", "redness", "pigmentation", "dullness", "oiliness", "dryness", "fine_lines",
+];
+
+const FACE_SCHEMA = obj({
+  faceFound: { type: "boolean" },
+  skinType: enumOf(["oily", "dry", "combination", "normal"]),
+  hydration: enumOf(["low", "ok", "good"]),
+  concerns: { type: "array", items: obj({ key: enumOf(FACE_CONCERNS), severity: int, note: str }) },
+  fatigue: int,
+  summary: str,
+  tips: strList,
+});
+
+const MEDICAL_CONDITIONS = [
+  "diabetes_t1", "diabetes_t2", "prediabetes", "hypertension", "high_cholesterol", "hypothyroid",
+  "hyperthyroid", "pcos", "asthma", "heart_disease", "kidney_disease", "fatty_liver", "anemia",
+  "low_vitamin_d", "low_b12", "arthritis", "other",
+];
+
+const MEDICAL_SCHEMA = obj({
+  isMedicalDocument: { type: "boolean" },
+  conditions: { type: "array", items: obj({ key: enumOf(MEDICAL_CONDITIONS), label: str, evidence: str }) },
+  labs: { type: "array", items: obj({ name: str, value: str, unit: str, flag: enumOf(["high", "low", "normal"]) }) },
+  medications: strList,
+  allergies: strList,
+  restrictions: strList,
+  summary: str,
+});
+
+const clamp = (n: unknown, lo: number, hi: number) =>
+  Math.min(hi, Math.max(lo, Math.round(Number.isFinite(Number(n)) ? Number(n) : lo)));
+
 function handler(fn: (req: Request) => Promise<unknown>) {
   return async (req: Request, res: Response) => {
     try {
       res.json(await fn(req));
     } catch (err) {
-      const status = err instanceof Anthropic.APIError || err instanceof UpstreamError ? 502 : 500;
+      const status =
+        err instanceof HttpError ? err.status
+        : err instanceof Anthropic.APIError || err instanceof UpstreamError ? 502
+        : 500;
       const message = err instanceof Error ? err.message : String(err);
       console.error(`[${req.path}]`, message);
       res.status(status).json({ error: message });
@@ -180,7 +257,8 @@ function requireImage(req: Request): ImageInput {
   if (typeof image !== "string" || image.length < 100) {
     throw new Error("Missing base64 image");
   }
-  return { base64: image, mediaType: typeof req.body?.mediaType === "string" ? req.body.mediaType : "image/jpeg" };
+  const mediaType = req.body?.mediaType ?? req.body?.mime;
+  return { base64: image, mediaType: typeof mediaType === "string" ? mediaType : "image/jpeg" };
 }
 
 app.get("/health", (_req, res) => {
@@ -272,6 +350,65 @@ app.post(
       maxTokens: 1500,
     });
     return { reply };
+  }),
+);
+
+app.post(
+  "/api/face",
+  handler(async (req) => {
+    const text = await askVision({
+      system:
+        "You run a friendly wellness skin check from a selfie for a body-twin app. This is not a medical diagnosis. " +
+        "Set faceFound to false if no human face is clearly visible (then fill the other fields with neutral defaults). " +
+        "Judge only visible skin and tiredness: skinType, hydration, and concerns from this list only: " +
+        `${FACE_CONCERNS.join(", ")}. severity is 1 (mild), 2 (moderate) or 3 (strong); note is a few words on where/what. ` +
+        "Only list concerns you can actually see. fatigue is 0-100 for how tired the face looks (eyes, puffiness, dark circles). " +
+        "Never comment on age, attractiveness, weight, gender, race or ethnicity. " +
+        "summary is 1-2 kind, non-judgemental sentences in second person. " +
+        "tips are 3-5 short, actionable habits (sleep, water, sunscreen, cleanser type, moisturiser...), no product brands, no medication.",
+      image: requireImage(req),
+      text: "Do a wellness skin check on this selfie.",
+      schema: FACE_SCHEMA,
+      effort: "medium",
+    });
+    const { faceFound, ...result } = JSON.parse(text);
+    if (!faceFound) throw new HttpError(422, "No face found");
+    result.fatigue = clamp(result.fatigue, 0, 100);
+    result.concerns = (result.concerns ?? [])
+      .filter((c: { key: string }) => FACE_CONCERNS.includes(c.key))
+      .map((c: { severity: unknown }) => ({ ...c, severity: clamp(c.severity, 1, 3) }));
+    result.tips = (result.tips ?? []).slice(0, 5);
+    return result;
+  }),
+);
+
+app.post(
+  "/api/medical",
+  handler(async (req) => {
+    const text = await askVision({
+      system:
+        "Read a photo of a medical report, prescription or lab result for a wellness app. " +
+        "Set isMedicalDocument to false if the image is not a medical document (then return empty lists and an empty summary). " +
+        "Only report what the document actually shows; never guess or add conditions that are not supported by it. " +
+        `conditions: key from ${MEDICAL_CONDITIONS.join(", ")}; label is a plain-English name; ` +
+        "evidence quotes the exact line or value from the document. Rules: a written diagnosis counts as-is; " +
+        "HbA1c >= 6.5% means diabetes_t2 unless type 1 is stated; HbA1c 5.7-6.4% means prediabetes; " +
+        "BP >= 140/90 means hypertension; LDL > 160 mg/dL or total cholesterol > 240 mg/dL means high_cholesterol; " +
+        "TSH > 4.5 means hypothyroid; low TSH with high T3/T4 means hyperthyroid; haemoglobin below the reference range means anemia; " +
+        "vitamin D < 20 ng/mL means low_vitamin_d; B12 < 200 pg/mL means low_b12. Use other for anything outside the list. " +
+        "labs: every test result with name, value, unit and flag (high/low/normal against the document's reference range). " +
+        "medications: drug names with dose/frequency as written. allergies: as written. " +
+        "restrictions: doctor's instructions found in the document (e.g. avoid heavy lifting, low-salt diet). " +
+        "summary: 1-2 plain sentences on what the document shows. Wellness guidance only, not medical advice.",
+      image: requireImage(req),
+      text: "Extract the health information from this document.",
+      schema: MEDICAL_SCHEMA,
+      effort: "medium",
+      maxTokens: 6000,
+    });
+    const { isMedicalDocument, ...result } = JSON.parse(text);
+    if (!isMedicalDocument) throw new HttpError(422, "Not a medical document");
+    return result;
   }),
 );
 

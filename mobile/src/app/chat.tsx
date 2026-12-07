@@ -102,7 +102,7 @@ export default function ChatScreen() {
       reply = await askOrgan(state.settings.serverUrl, organ, q, context);
     } catch {
       const action = morningBrief(today, systems).find((b) => b.key === organ)?.action ?? "a 10-minute walk and a glass of water";
-      const plan = buildPlan(state.profile!, latestScan?.metrics ?? null, today, latestScan?.date ?? null);
+      const plan = buildPlan(state.profile!, latestScan?.metrics ?? null, today, latestScan?.date ?? null, new Date(), state.health);
       const coach = buildCoach(state.profile!, today, systems, plan);
       reply = offlineReply(organ, systems, action, q, { today, coach, plan });
     }

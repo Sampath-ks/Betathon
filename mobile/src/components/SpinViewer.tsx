@@ -5,7 +5,7 @@ import Animated, { useAnimatedStyle, useSharedValue, withTiming } from "react-na
 import { scheduleOnRN } from "react-native-worklets";
 import { colors, fonts } from "@/lib/theme";
 
-const PX_PER_FRAME = 9;
+const PX_PER_FRAME = 6; // 60 frames: one pixel of drag per degree
 
 /**
  * Full-quality 360° body viewer built from frames of a turn-around video.

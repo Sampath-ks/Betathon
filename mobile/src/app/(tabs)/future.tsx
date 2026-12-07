@@ -1,8 +1,10 @@
+import { router } from "expo-router";
 import Slider from "@react-native-community/slider";
 import { useMemo, useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import { Icon, type IconKey } from "@/components/Icon";
 import { PixelTwin } from "@/components/PixelTwin";
+import { RealBody, realBodyUri } from "@/components/RealBody";
 import { Body, H1, Label, Row, Screen } from "@/components/ui";
 import { currentPath, projectFuture, twinMood, twinScore } from "@/lib/engine";
 import type { FutureInputs } from "@/lib/engine";
@@ -44,6 +46,7 @@ export default function FutureScreen() {
   const [inputs, setInputs] = useState<FutureInputs>(path);
   const [days, setDays] = useState(90);
   const sprite = useMemo(() => latestScan?.sprite ?? defaultSprite(profile.sex), [latestScan, profile.sex]);
+  const bodyUri = realBodyUri(state.spin?.frames, latestScan?.photoUri);
   if (!systems) return null;
 
   const future = projectFuture(systems, inputs, profile, days);
@@ -62,12 +65,19 @@ export default function FutureScreen() {
 
       <Row style={{ justifyContent: "space-around", alignItems: "flex-end", marginTop: 4 }}>
         <Figure title="Today" score={nowScore}>
-          <PixelTwin sprite={sprite} height={180} aura={nowMood.aura} slouch={nowMood.slouch} bobMs={nowMood.bobMs} ghost />
+          {bodyUri ? (
+            <RealBody uri={bodyUri} height={220} tone={nowMood.aura} />
+          ) : (
+            <PixelTwin sprite={sprite} height={180} aura={nowMood.aura} slouch={nowMood.slouch} bobMs={nowMood.bobMs} ghost />
+          )}
         </Figure>
         <View style={{ marginBottom: 70 }}>
           <Icon name="arrow" size={20} color={colors.textFaint} />
         </View>
         <Figure title={`In ${horizon}`} score={future.score}>
+          {bodyUri ? (
+            <RealBody uri={bodyUri} height={220} tone={futureAura} waistScale={future.waistScale} glow={future.score / 100} />
+          ) : (
           <PixelTwin
             sprite={sprite}
             height={180}
@@ -77,9 +87,17 @@ export default function FutureScreen() {
             glow={future.score / 100}
             bobMs={future.score >= 72 ? 1100 : 2200}
           />
+          )}
         </Figure>
       </Row>
 
+      {!bodyUri ? (
+        <Pressable onPress={() => router.push("/spin")} hitSlop={8}>
+          <Text style={{ fontFamily: fonts.sans, fontSize: 13, color: colors.accent, textAlign: "center", textDecorationLine: "underline" }}>
+            Record a 360° turn to see your real body here
+          </Text>
+        </Pressable>
+      ) : null}
       <Text style={{ fontFamily: fonts.serifItalic, fontSize: 20, color: colors.text, textAlign: "center" }}>{future.headline}</Text>
       <Text style={{ fontFamily: fonts.mono, fontSize: 11.5, color: colors.textDim, textAlign: "center" }}>
         BODY AGE {future.bodyAge} · WEIGHT {future.weightDeltaKg > 0 ? "+" : ""}

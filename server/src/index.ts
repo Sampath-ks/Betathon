@@ -31,7 +31,13 @@ function withTimeout<T>(p: Promise<T>, ms: number): Promise<T> {
 const PORT = Number(process.env.PORT ?? 8787);
 const FALLBACK_BETA = "server-side-fallback-2026-07-01";
 
-const gemini = process.env.GEMINI_API_KEY ? new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY }) : null;
+/** Primary key first, then the backup: if every model fails on one key, the next key is tried. */
+const geminiClients = [
+  { name: "primary", key: process.env.GEMINI_API_KEY },
+  { name: "backup", key: process.env.GEMINI_API_KEY_BACKUP },
+].filter((k): k is { name: string; key: string } => !!k.key)
+  .map((k) => ({ name: k.name, client: new GoogleGenAI({ apiKey: k.key }) }));
+const gemini = geminiClients[0]?.client ?? null;
 const claude = process.env.ANTHROPIC_API_KEY ? new Anthropic() : null;
 
 const app = express();
@@ -75,10 +81,12 @@ async function askGemini({ system, text, image, schema, maxTokens = 4000 }: AskO
   ];
   let response;
   let lastError = "";
+  for (const [k, { name, client }] of geminiClients.entries()) {
+  if (k > 0) console.warn(`[gemini] switching to the ${name} key`);
   // Busy models (503/429) are common: try the chosen model, then fall back to others.
   for (const model of GEMINI_MODELS) {
     try {
-      response = await withTimeout(gemini.models.generateContent({
+      response = await withTimeout(client.models.generateContent({
         model,
         contents: [{ role: "user", parts }],
         config: {
@@ -91,9 +99,11 @@ async function askGemini({ system, text, image, schema, maxTokens = 4000 }: AskO
     } catch (err) {
       lastError = err instanceof Error ? err.message : String(err);
       const busy = /\b(503|429|500)\b|UNAVAILABLE|RESOURCE_EXHAUSTED|overloaded|high demand|timed out|no longer available|NOT_FOUND/i.test(lastError);
-      console.warn(`[gemini] ${model} failed${busy ? " (busy), trying next model" : ""}: ${lastError.slice(0, 120)}`);
+      console.warn(`[gemini:${name}] ${model} failed${busy ? " (busy), trying next model" : ""}: ${lastError.slice(0, 120)}`);
       if (!busy) break;
     }
+  }
+  if (response) break;
   }
   if (!response) throw new UpstreamError(`Gemini: ${lastError}`);
   const out = response.text?.trim();
@@ -538,5 +548,6 @@ app.post(
 app.listen(PORT, "0.0.0.0", () => {
   console.log(`BodyVerse AI server on http://0.0.0.0:${PORT}`);
   console.log(`  photo scanning: ${gemini ? GEMINI_MODEL : "OFF (set GEMINI_API_KEY in .env)"}`);
+  console.log(`  gemini keys:    ${geminiClients.map((c) => c.name).join(" -> ") || "none"}`);
   console.log(`  story + chat:   ${claude ? CLAUDE_MODEL : gemini ? GEMINI_MODEL : "OFF"}`);
 });

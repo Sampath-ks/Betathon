@@ -8,6 +8,7 @@ import { trackOf, useActivity } from "@/lib/activity-store";
 import { EXERCISES } from "@/lib/exercise/config";
 import { byDay } from "@/lib/exercise/insights";
 import { flushRecordings } from "@/lib/exercise/recording";
+import { FormCoachCard } from "@/features/form-coach/ui/FormCoachCard";
 import type { WorkoutSession } from "@/lib/exercise/types";
 import { dateKey } from "@/lib/demo";
 import { useStore } from "@/lib/store";
@@ -81,6 +82,7 @@ export default function ActivityScreen() {
           <Button title="Use my phone's sensors" small variant="soft" onPress={() => activity.setSettings({ demoSensors: false })} />
         </View>
       ) : null}
+      <FormCoachCard />
       <Card style={{ gap: 10, borderColor: colors.text }}>
         <Button title="▶ Track activity" onPress={() => router.push("/track")} />
         <Row style={{ justifyContent: "space-around" }}>

@@ -51,13 +51,15 @@ interface AskOptions {
   schema?: JsonSchema;
   effort?: Effort;
   maxTokens?: number;
+  /** Gemini model to try first. */
+  model?: string;
 }
 
 /** Thrown when the upstream AI provider fails, so the route answers 502. */
 class UpstreamError extends Error {}
 
 /** One Gemini call; with a schema the reply is constrained to that JSON shape. */
-async function askGemini({ system, text, image, schema, maxTokens = 4000 }: AskOptions): Promise<string> {
+async function askGemini({ system, text, image, schema, maxTokens = 4000, model: preferred }: AskOptions): Promise<string> {
   if (!gemini) throw new Error("GEMINI_API_KEY is not set in server/.env");
   const parts = [
     ...(image ? [{ inlineData: { mimeType: image.mediaType, data: image.base64 } }] : []),
@@ -66,7 +68,7 @@ async function askGemini({ system, text, image, schema, maxTokens = 4000 }: AskO
   let response;
   let lastError = "";
   // Busy models (503/429) are common: try the chosen model, then fall back to others.
-  for (const model of GEMINI_MODELS) {
+  for (const model of preferred ? [...new Set([preferred, ...GEMINI_MODELS])] : GEMINI_MODELS) {
     try {
       response = await withTimeout(gemini.models.generateContent({
         model,
@@ -332,6 +334,42 @@ app.post(
       text: `Tracking session and history: ${data}`,
       schema: ACTIVITY_INSIGHT_SCHEMA,
     });
+    return JSON.parse(text);
+  }),
+);
+
+const FORM_COACH_SUMMARY_SCHEMA = obj({
+    headline: str,
+    day_summary: str,
+    what_went_well: { type: "array", items: str },
+    what_to_improve: { type: "array", maxItems: 3, items: obj({ issue: str, why_it_matters: str, fix: str }) },
+    next_workout: obj({ exercise: str, sets: { type: "integer" }, reps: { type: "integer" }, focus: str }),
+    recovery_tip: str,
+    motivation: str,
+});
+
+// Form Coach: the camera checked the user's form live; write the workout summary from its stats.
+app.post(
+  "/api/form-coach-summary",
+  handler(async (req) => {
+    const data = JSON.stringify(req.body ?? {}).slice(0, 8000);
+    const opts: AskOptions = {
+      system:
+        "You are the Form Coach inside BodyVerse, a wellness app. The phone camera tracked one workout, " +
+        "recognised the exercises by itself (`workout.exercises` lists each one) and checked the user's form " +
+        "live; you get only the numbers. Write a short, specific, encouraging review. " +
+        "Rules: use the user's actual numbers (reps, good vs bad reps, form score, mistake counts, tempo, " +
+        "duration, the last 7 days); never invent numbers; at most 3 items in `what_to_improve`, taken from the " +
+        "most frequent mistakes, each with why it matters and one concrete fix; `what_went_well` has 2-3 short " +
+        "items; `next_workout` gives realistic sets and reps (for a plank hold, `reps` is seconds); keep every " +
+        "field to 1-2 sentences; plain friendly language; no medical claims or diagnoses.",
+      text: `Workout data: ${data}`,
+      schema: FORM_COACH_SUMMARY_SCHEMA,
+      model: "gemini-3.8-flash",
+      maxTokens: 2000,
+    };
+    // Gemini as specified for Form Coach; another configured provider only if Gemini isn't set up.
+    const text = gemini ? await askGemini(opts) : await ask(opts);
     return JSON.parse(text);
   }),
 );

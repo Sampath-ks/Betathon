@@ -48,6 +48,8 @@ export default function RootLayout() {
             <Stack.Screen name="story" options={{ animation: "slide_from_right" }} />
             <Stack.Screen name="activity" options={{ animation: "slide_from_right" }} />
             <Stack.Screen name="track" options={{ presentation: "fullScreenModal", animation: "slide_from_bottom", gestureEnabled: false }} />
+            <Stack.Screen name="form-coach/live" options={{ presentation: "fullScreenModal", animation: "slide_from_bottom", gestureEnabled: false }} />
+            <Stack.Screen name="form-coach/summary" options={{ animation: "slide_from_right", gestureEnabled: false }} />
             <Stack.Screen name="track-summary" options={{ animation: "slide_from_right", gestureEnabled: false }} />
           </Stack>
           </ActivityProvider>

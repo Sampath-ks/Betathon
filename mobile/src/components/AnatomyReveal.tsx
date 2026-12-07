@@ -4,13 +4,13 @@
  * The muscle under your finger gets an atlas-style callout whose text decodes from
  * gibberish into English, with an underline drawn beneath it.
  */
-import { Canvas, Fill, ImageShader, Shader, Skia, useClock, useImage } from "@shopify/react-native-skia";
+import { Canvas, Fill, ImageShader, Shader, Skia, useImage } from "@shopify/react-native-skia";
 import * as Haptics from "expo-haptics";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Image, StyleSheet, Text, View } from "react-native";
 import { GestureDetector, usePanGesture } from "react-native-gesture-handler";
 import Animated, {
-  Easing, useAnimatedStyle, useDerivedValue, useSharedValue, withDelay, withRepeat, withSequence, withTiming,
+  Easing, useAnimatedStyle, useDerivedValue, useFrameCallback, useSharedValue, withDelay, withRepeat, withSequence, withTiming,
 } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
 import { BODY_ASPECT, MUSCLES, nearestMuscle } from "@/lib/anatomy";
@@ -31,6 +31,7 @@ uniform float2 touch;
 uniform float radius;
 uniform float time;
 uniform float3 paper;
+uniform float2 size;
 
 float hash(float2 p) { return fract(sin(dot(p, float2(127.1, 311.7))) * 43758.5453); }
 float noise(float2 p) {
@@ -73,6 +74,12 @@ half4 main(float2 p) {
 
   // Soft light caught on the rim of the water.
   c.rgb += float3(1.0, 0.95, 0.88) * ring * 0.08 * body;
+
+  // Paint the plate's background in the page's exact colour, so no rectangle shows.
+  float figure = smoothstep(0.025, 0.06, distance(s.rgb, paper));
+  float border = min(min(p.x, size.x - p.x), min(p.y, size.y - p.y));
+  figure *= smoothstep(2.0, 12.0, border); // the plate's own edges never show
+  c.rgb = mix(paper, c.rgb, figure);
   return half4(c);
 }`)!;
 
@@ -95,7 +102,6 @@ export function AnatomyReveal({
   const R = width * 0.2;
   const skin = useImage(SKIN);
   const muscle = useImage(MUSCLE);
-  const clock = useClock();
 
   const tx = useSharedValue(width / 2);
   const ty = useSharedValue(height * 0.3);
@@ -105,11 +111,19 @@ export function AnatomyReveal({
   const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
   const touched = useRef(false);
 
+  // Skia's useClock doesn't tick in this setup, so drive time from Reanimated —
+  // and only while the reveal is open, so an idle figure costs nothing.
+  const time = useSharedValue(0);
+  useFrameCallback((f) => {
+    if (radius.value > 0.5) time.value += f.timeSincePreviousFrame ?? 16;
+  });
+
   const uniforms = useDerivedValue(() => ({
     touch: [tx.value, ty.value],
     radius: radius.value,
-    time: clock.value,
+    time: time.value,
     paper: PAPER,
+    size: [width, height],
   }));
 
   const clearTimers = useCallback(() => {

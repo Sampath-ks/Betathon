@@ -5,7 +5,8 @@ import { useMemo, useRef, useState } from "react";
 import { ActivityIndicator, Alert, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Icon } from "@/components/Icon";
-import { Bar, Body, Button, Card, H1, H2, IconAction, Label, Pill, Row, Screen } from "@/components/ui";
+import { router } from "expo-router";
+import { Bar, Body, Button, Card, H1, H2, IconAction, Label, ListRow, Pill, Row, Screen } from "@/components/ui";
 import { NutritionPanel } from "@/components/widgets";
 import { analyzeFood, prepareImage } from "@/lib/ai";
 import { dayNutrients, hourOf, clock } from "@/lib/engine";
@@ -175,6 +176,8 @@ export default function FoodScreen() {
           <IconAction icon="search" title="Search" onPress={() => setPickerOpen(true)} />
         </Row>
       </View>
+
+      <ListRow icon="plan" title="What you should eat" detail="Every nutrient, with foods, from your scan" onPress={() => router.push("/plan")} />
 
       {busy ? (
         <Row gap={10}>

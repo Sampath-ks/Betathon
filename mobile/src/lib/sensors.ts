@@ -11,6 +11,7 @@ import { useEffect, useRef, useState } from "react";
 import { AppState } from "react-native";
 import { clock } from "./engine";
 import { useStore } from "./store";
+import { syncUsage } from "./usage";
 import type { PlaceKind, PlaceVisit } from "./types";
 
 export interface DetectedPlace {
@@ -211,7 +212,26 @@ export function useAutoTracking() {
     const onActive = async () => {
       const s = storeRef.current;
       if (s.state.demo) return;
-      if (s.state.settings.sources.sleep && s.today.sleepHours === 0) {
+      // Phone usage log (development build): real sleep + screen time, no questions asked.
+      let measured = false;
+      if (s.state.profile && (s.state.settings.sources.sleep || s.state.settings.sources.ai)) {
+        try {
+          const u = await syncUsage(s.state.profile);
+          if (u) {
+            measured = true;
+            s.updateToday((d) => ({
+              screenMin: u.screenMin,
+              apps: u.apps,
+              ...(u.night && s.state.settings.sources.sleep && d.sleepSource !== "asked"
+                ? { sleepHours: u.sleepHours, bedtime: u.bedtime, wakeTime: u.wakeTime, sleepSource: "measured" as const, night: u.night, lateScreenMin: u.lateScreenMin }
+                : {}),
+            }));
+          }
+        } catch {
+          // Usage log unreadable; fall back to the open/close estimate below.
+        }
+      }
+      if (!measured && s.state.settings.sources.sleep && s.today.sleepHours === 0) {
         const sleep = inferSleep(s.state.lastActive);
         if (sleep)
           s.addQuestion({

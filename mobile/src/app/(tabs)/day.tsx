@@ -1,12 +1,10 @@
-import * as ImagePicker from "expo-image-picker";
 import { router } from "expo-router";
-import { useState } from "react";
-import { Alert, Pressable, Text, View } from "react-native";
+import { Pressable, Text, View } from "react-native";
 import { Icon } from "@/components/Icon";
+import { NightCard } from "@/components/NightCard";
 import type { IconKey } from "@/components/Icon";
 import { Body, H1, H2, Hairline, Label, ListRow, Row, Screen } from "@/components/ui";
 import { QuestionCard, RippleChain } from "@/components/widgets";
-import { prepareImage, readScreenTime } from "@/lib/ai";
 import { buildTimeline, clock, rippleChain } from "@/lib/engine";
 import { useStore } from "@/lib/store";
 import { colors, fonts } from "@/lib/theme";
@@ -32,29 +30,9 @@ function LogRow({ icon, label, value, onMinus, onPlus }: { icon: IconKey; label:
 export default function DayScreen() {
   const store = useStore();
   const { today, systems, state } = store;
-  const [reading, setReading] = useState(false);
   if (!systems) return null;
   const timeline = buildTimeline(today);
   const ripple = rippleChain(today);
-
-  const importScreenTime = async () => {
-    const pick = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ["images"], quality: 1 });
-    if (pick.canceled) return;
-    setReading(true);
-    try {
-      const b64 = await prepareImage(pick.assets[0].uri, 1024);
-      const r = await readScreenTime(state.settings.serverUrl, b64);
-      store.updateToday({
-        screenMin: Math.round(r.totalMinutes),
-        lateScreenMin: Math.round(r.lateNightMinutes),
-        apps: r.apps.sort((a, b) => b.minutes - a.minutes),
-      });
-    } catch {
-      Alert.alert("Couldn't read the screenshot", "Set the screen time with − and + instead.");
-    } finally {
-      setReading(false);
-    }
-  };
 
   const setSleep = (v: number) =>
     store.updateToday((d) => ({ sleepHours: v, sleepSource: "asked", wakeTime: d.wakeTime || 7, bedtime: (d.wakeTime || 7) - v + 24 }));
@@ -69,6 +47,9 @@ export default function DayScreen() {
       {state.questions.map((q) => (
         <QuestionCard key={q.id} q={q} onYes={() => store.answerQuestion(q, true)} onNo={() => store.answerQuestion(q, false)} />
       ))}
+
+      {/* Sleep and screen time, straight from the phone's usage log */}
+      <NightCard day={today} />
 
       {/* Timeline */}
       {timeline.length === 0 ? (
@@ -93,7 +74,7 @@ export default function DayScreen() {
       <RippleChain nodes={ripple.nodes} tone={ripple.tone} />
 
       {/* Quick log */}
-      <H2 style={{ marginTop: 10 }}>Adjust</H2>
+      <H2 style={{ marginTop: 10 }}>Adjust if the agent got it wrong</H2>
       <View>
         <LogRow icon="sleep" label="Sleep" value={`${today.sleepHours}h`} onMinus={() => setSleep(Math.max(0, today.sleepHours - 0.5))} onPlus={() => setSleep(today.sleepHours + 0.5)} />
         <Hairline />
@@ -109,11 +90,6 @@ export default function DayScreen() {
           onPlus={() => store.updateToday({ workoutMin: today.workoutMin + 10 })}
         />
       </View>
-      <Pressable onPress={importScreenTime} disabled={reading} hitSlop={6}>
-        <Text style={{ fontFamily: fonts.sans, fontSize: 13, color: colors.textDim, textDecorationLine: "underline" }}>
-          {reading ? "Reading screenshot…" : "Or read screen time from a screenshot"}
-        </Text>
-      </Pressable>
 
       {/* Check-ins */}
       <View style={{ marginTop: 10 }}>

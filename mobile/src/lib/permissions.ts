@@ -12,8 +12,9 @@ import * as Location from "expo-location";
 import { Pedometer } from "expo-sensors";
 import { useCallback, useEffect, useState } from "react";
 import { AppState, Linking } from "react-native";
+import { hasUsageAccess, openUsageAccessSettings, usageAvailable } from "../../modules/usage-stats";
 
-export type PermKey = "camera" | "motion" | "location";
+export type PermKey = "camera" | "motion" | "location" | "usage";
 /** blocked = denied with "don't ask again": only the settings screen can change it. */
 export type PermState = "granted" | "undetermined" | "denied" | "blocked" | "unavailable";
 
@@ -33,6 +34,15 @@ const API: Record<PermKey, { get: () => Promise<Response>; request: () => Promis
   camera: { get: Camera.getCameraPermissionsAsync, request: Camera.requestCameraPermissionsAsync },
   motion: { get: Pedometer.getPermissionsAsync, request: Pedometer.requestPermissionsAsync, available: Pedometer.isAvailableAsync },
   location: { get: Location.getForegroundPermissionsAsync, request: Location.requestForegroundPermissionsAsync },
+  // Usage access is a special permission: no dialog, only a settings switch. Re-checked when the app returns.
+  usage: {
+    get: async () => ({ granted: hasUsageAccess(), canAskAgain: true, status: hasUsageAccess() ? "granted" : "undetermined" }),
+    request: async () => {
+      openUsageAccessSettings();
+      return { granted: hasUsageAccess(), canAskAgain: true, status: "undetermined" };
+    },
+    available: async () => usageAvailable,
+  },
 };
 
 /** Reads the current state without ever showing a dialog. */
@@ -61,12 +71,12 @@ export async function requestPermission(key: PermKey): Promise<PermState> {
   }
 }
 
-const KEYS: PermKey[] = ["camera", "motion", "location"];
+const KEYS: PermKey[] = ["camera", "motion", "location", "usage"];
 
 /** Live permission states; refreshes when the user comes back from the settings screen. */
 export function usePermissions() {
   const [states, setStates] = useState<Record<PermKey, PermState>>({
-    camera: "undetermined", motion: "undetermined", location: "undetermined",
+    camera: "undetermined", motion: "undetermined", location: "undetermined", usage: "undetermined",
   });
 
   const refresh = useCallback(async () => {

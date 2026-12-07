@@ -1,4 +1,4 @@
-﻿{
+{
   "expo": {
     "name": "BodyVerse",
     "slug": "bodyverse",
@@ -39,7 +39,8 @@
       [
         "expo-camera",
         {
-          "cameraPermission": "BodyVerse uses the camera to scan your body, your meals and your pulse."
+          "cameraPermission": "BodyVerse uses the camera to scan your body, your meals and your pulse.",
+          "recordAudioAndroid": false
         }
       ],
       [

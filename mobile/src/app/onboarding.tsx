@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import Animated, { Easing, FadeIn, FadeInDown, interpolate, useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated";
 import { AnatomyReveal } from "@/components/AnatomyReveal";
+import { Icon } from "@/components/Icon";
 import { Body, Button, H1, Hairline, Label, Row } from "@/components/ui";
 import { isDemoProfile } from "@/lib/demo";
 import { useHeroMetrics } from "@/lib/hero";
@@ -61,6 +62,8 @@ export default function Onboarding() {
   const [height, setHeight] = useState(p ? String(p.heightCm) : "");
   const [weight, setWeight] = useState(p ? String(p.weightKg) : "");
   const [sex, setSex] = useState<Sex>(p?.sex ?? "male");
+  const [bedtime, setBedtime] = useState(p?.bedtime ?? 23);
+  const [wakeTime, setWakeTime] = useState(p?.wakeTime ?? 7);
   const profileReady = name.trim().length > 0 && Number(age) > 0 && Number(height) > 0 && Number(weight) > 0;
 
   // 0 = full hero, 1 = figure tucked at the top while the form appears beneath it.
@@ -93,6 +96,9 @@ export default function Onboarding() {
       heightCm: Math.max(100, Math.min(230, Number(height) || 170)),
       weightKg: Math.max(30, Math.min(250, Number(weight) || 68)),
       sex,
+      goal: p?.goal,
+      bedtime,
+      wakeTime,
     };
     setProfile(profile);
   };
@@ -143,7 +149,7 @@ export default function Onboarding() {
             {step === 1 ? (
               <StepAbout
                 key="about"
-                {...{ name, setName, age, setAge, height, setHeight, weight, setWeight, sex, setSex, profileReady }}
+                {...{ name, setName, age, setAge, height, setHeight, weight, setWeight, sex, setSex, bedtime, setBedtime, wakeTime, setWakeTime, profileReady }}
                 onNext={() => { save(); setStep(2); }}
               />
             ) : null}
@@ -172,6 +178,8 @@ function StepAbout(props: {
   height: string; setHeight: (v: string) => void;
   weight: string; setWeight: (v: string) => void;
   sex: Sex; setSex: (v: Sex) => void;
+  bedtime: number; setBedtime: (v: number) => void;
+  wakeTime: number; setWakeTime: (v: number) => void;
   profileReady: boolean;
   onNext: () => void;
 }) {
@@ -191,9 +199,40 @@ function StepAbout(props: {
           <Choice selected={props.sex === "female"} onPress={() => props.setSex("female")}>Female</Choice>
           <Choice selected={props.sex === "other"} onPress={() => props.setSex("other")}>Other</Choice>
         </Row>
+        <Label>Your usual sleep · the agent checks the phone against it</Label>
+        <Row gap={12}>
+          <TimeStepper label="Bedtime" value={props.bedtime} onChange={props.setBedtime} />
+          <TimeStepper label="Wake up" value={props.wakeTime} onChange={props.setWakeTime} />
+        </Row>
         <Button title={props.profileReady ? "Continue" : "Fill in all four fields"} disabled={!props.profileReady} onPress={props.onNext} />
       </Animated.View>
     </>
+  );
+}
+
+function fmtClock(h: number) {
+  const hh = Math.floor(h) % 24;
+  const mm = Math.round((h % 1) * 60);
+  const ap = hh >= 12 ? "PM" : "AM";
+  return `${hh % 12 === 0 ? 12 : hh % 12}:${String(mm).padStart(2, "0")} ${ap}`;
+}
+
+/** Half-hour steps; wraps around midnight. */
+function TimeStepper({ label, value, onChange }: { label: string; value: number; onChange: (v: number) => void }) {
+  const step = (d: number) => onChange((value + d + 24) % 24);
+  return (
+    <View style={{ flex: 1, gap: 6 }}>
+      <Text style={styles.status}>{label}</Text>
+      <Row style={{ justifyContent: "space-between", borderBottomWidth: 1, borderColor: colors.border, paddingBottom: 6 }}>
+        <Pressable hitSlop={10} onPress={() => step(-0.5)}>
+          <Icon name="minus" size={18} color={colors.textDim} />
+        </Pressable>
+        <Text style={{ fontFamily: fonts.serif, fontSize: 20, color: colors.text }}>{fmtClock(value)}</Text>
+        <Pressable hitSlop={10} onPress={() => step(0.5)}>
+          <Icon name="plus" size={18} color={colors.textDim} />
+        </Pressable>
+      </Row>
+    </View>
   );
 }
 
@@ -297,11 +336,23 @@ function StepSenses({ onNext }: { onNext: () => void }) {
             <Text style={[styles.meterCaption, { color: colors.bad }]}>Physical activity was denied earlier. Open settings, allow it, then come back.</Text>
           ) : null}
         </SenseRow>
-        <SenseRow n={4} title="Camera" body="Scans your body and your meals. Photos of you never leave the phone." {...permRow("camera")} />
-        <SenseRow n={5} title="Location · optional" body="Recognises the gym, so a workout logs itself." {...permRow("location")} />
+        <SenseRow
+          n={4}
+          title="Sleep & screen time"
+          body="Reads when the screen was on at night and which apps ran, so sleep and screen time log themselves. Instagram at 2am counts as awake; calls and emergency apps never count against you."
+          {...permRow("usage")}
+        >
+          {states.usage === "unavailable" ? (
+            <Text style={styles.meterCaption}>Needs the BodyVerse app build (not Expo Go). Until then sleep is estimated.</Text>
+          ) : states.usage !== "granted" ? (
+            <Text style={styles.meterCaption}>Opens Settings → Usage access → BodyVerse → allow.</Text>
+          ) : null}
+        </SenseRow>
+        <SenseRow n={5} title="Camera" body="Scans your body and your meals. Photos of you never leave the phone." {...permRow("camera")} />
+        <SenseRow n={6} title="Location · optional" body="Recognises the gym, so a workout logs itself." {...permRow("location")} />
       </View>
       <Button title="Continue" onPress={onNext} />
-      <Text style={styles.footnote}>You can change any of these later in Me → Privacy.</Text>
+      <Text style={styles.footnote}>You can change any of these later in Settings.</Text>
     </>
   );
 }

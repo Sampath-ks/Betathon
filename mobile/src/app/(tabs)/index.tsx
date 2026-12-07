@@ -5,7 +5,7 @@ import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from "
 import { AnatomyReveal } from "@/components/AnatomyReveal";
 import { Icon } from "@/components/Icon";
 import type { IconKey } from "@/components/Icon";
-import { Body, H1, H2, Label, Row, Screen, Stat } from "@/components/ui";
+import { Body, H1, H2, Label, ListRow, Row, Screen, Stat } from "@/components/ui";
 import { QuestionCard, SystemList } from "@/components/widgets";
 import { twinScore } from "@/lib/engine";
 import { useHeroMetrics } from "@/lib/hero";
@@ -93,6 +93,11 @@ export default function BodyScreen() {
       ))}
 
       <TwinFigure day={today} />
+
+      <View>
+        <ListRow icon="plan" title="Your plan" detail="What to eat, which workout, time left" onPress={() => router.push("/plan")} />
+        <ListRow icon="spin" title="Body in 360°" detail={state.spin ? "Turn and zoom your recording" : "Record a 12-second turn-around"} onPress={() => router.push("/spin")} />
+      </View>
 
       <Row style={{ justifyContent: "space-between", alignItems: "flex-end", marginTop: 8 }}>
         <H2>Today</H2>

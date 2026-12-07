@@ -12,6 +12,9 @@ export interface Profile {
   sex: Sex;
   /** No longer asked in onboarding; kept so profiles saved earlier still load. Undefined = maintenance targets. */
   goal?: Goal;
+  /** Usual sleep schedule from onboarding, clock hours (23.5 = 11:30pm, 0.5 = 12:30am). */
+  bedtime?: number;
+  wakeTime?: number;
 }
 
 export interface Nutrients {
@@ -91,6 +94,40 @@ export interface DayLog {
   places: PlaceVisit[];
   /** Minutes the motion sensor saw the phone being carried while moving (app open). */
   activeMin?: number;
+  /** Last night, read from the phone usage log (development build only). */
+  night?: NightReport;
+}
+
+/** How an app counts at night: wasting = scrolling/streaming, urgent = calls/emergency (never penalised). */
+export type AppKind = "wasting" | "urgent" | "chat" | "neutral";
+
+export interface SessionApp {
+  label: string;
+  pkg: string;
+  minutes: number;
+  kind: AppKind;
+}
+
+export interface NightSession {
+  start: string; // ISO
+  minutes: number;
+  apps: SessionApp[];
+  verdict: "urgent" | "wasting" | "awake" | "brief";
+}
+
+export interface NightReport {
+  asleep: string; // ISO
+  woke: string; // ISO
+  asleepMin: number;
+  sessions: NightSession[];
+  wastedMin: number;
+  urgent: boolean;
+}
+
+/** Frames pulled from a 360-degree body video, for the spin viewer. */
+export interface SpinCapture {
+  date: string;
+  frames: string[]; // file URIs, in turn order
 }
 
 export interface SystemScore {

@@ -5,7 +5,7 @@ import { defaultServerUrl } from "./ai";
 import { DEMO_PROFILE, dateKey, demoHistory, emptyDay, isDemoProfile } from "./demo";
 import { computeSystems } from "./engine";
 import type {
-  BodyScan, DayLog, Experiment, Meal, PendingQuestion, Profile, Settings, Systems,
+  BodyScan, DayLog, SpinCapture, Experiment, Meal, PendingQuestion, Profile, Settings, Systems,
 } from "./types";
 
 const STORAGE_KEY = "bodyverse/state/v1";
@@ -20,6 +20,7 @@ export interface AppState {
   experiment: Experiment | null;
   home: { lat: number; lon: number } | null;
   lastActive: string | null;
+  spin: SpinCapture | null;
 }
 
 const initialState = (): AppState => ({
@@ -35,6 +36,7 @@ const initialState = (): AppState => ({
   experiment: null,
   home: null,
   lastActive: null,
+  spin: null,
 });
 
 interface Store {
@@ -51,6 +53,7 @@ interface Store {
   addMeal: (meal: Meal) => void;
   removeMeal: (id: string) => void;
   addScan: (scan: BodyScan) => void;
+  setSpin: (spin: SpinCapture | null) => void;
   loadDemo: () => void;
   /** Leave demo mode: drop the fake history and start tracking the real user. */
   exitDemo: () => void;
@@ -107,6 +110,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       addMeal: (meal: Meal) => updateToday((d) => ({ meals: [...d.meals, meal].sort((a, b) => a.time.localeCompare(b.time)) })),
       removeMeal: (id: string) => updateToday((d) => ({ meals: d.meals.filter((m) => m.id !== id) })),
       addScan: (scan: BodyScan) => setState((s) => ({ ...s, scans: [...s.scans, scan] })),
+      setSpin: (spin: SpinCapture | null) => setState((s) => ({ ...s, spin })),
       loadDemo: () =>
         setState((s) => {
           const days: Record<string, DayLog> = {};

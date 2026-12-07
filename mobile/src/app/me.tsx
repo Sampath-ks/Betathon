@@ -11,7 +11,7 @@ import type { Settings } from "@/lib/types";
 const SOURCES: { key: keyof Settings["sources"]; icon: IconKey; label: string; detail: string }[] = [
   { key: "steps", icon: "steps", label: "Steps & motion", detail: "Phone sensors. Stays on this phone." },
   { key: "location", icon: "place", label: "Places", detail: "Only the place type (gym, café) is looked up." },
-  { key: "sleep", icon: "sleep", label: "Sleep estimate", detail: "From when you last and first use the phone." },
+  { key: "sleep", icon: "sleep", label: "Sleep & apps", detail: "Screen on/off at night and which apps ran, from the phone log." },
   { key: "camera", icon: "camera", label: "Body scan", detail: "Processed on-device. Photos never leave." },
   { key: "ai", icon: "scan", label: "AI analysis", detail: "Food photos and screenshots go to your server." },
 ];
@@ -59,6 +59,8 @@ export default function MeScreen() {
           onPress={() => router.push("/scan")}
           right={latest ? <Text style={{ fontFamily: fonts.serif, fontSize: 22, color: scoreColor(latest.metrics.postureScore) }}>{latest.metrics.postureScore}</Text> : undefined}
         />
+        <ListRow icon="spin" title="Body in 360°" onPress={() => router.push("/spin")} />
+        <ListRow icon="plan" title="Your plan" onPress={() => router.push("/plan")} />
         <ListRow icon="clock" title="Weekly story" onPress={() => router.push("/story")} />
       </View>
 

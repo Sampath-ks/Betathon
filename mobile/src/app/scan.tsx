@@ -15,7 +15,7 @@ import { prepareImage } from "@/lib/ai";
 import { outlineSprite } from "@/lib/pixel";
 import { BODY_SCANNER_HTML } from "@/lib/scanner-html";
 import { useStore } from "@/lib/store";
-import { colors, mono, scoreColor } from "@/lib/theme";
+import { colors, fonts, mono, scoreColor } from "@/lib/theme";
 import type { BodyMetrics, Sprite } from "@/lib/types";
 
 type Phase = "intro" | "front" | "side" | "analyzing" | "result" | "error";
@@ -192,7 +192,8 @@ function ScanFlow({
   const save = () => {
     if (!result || !front) return;
     addScan({ date: new Date().toISOString(), metrics: result.metrics, sprite: result.sprite, landmarks: result.landmarks });
-    router.replace("/");
+    // Straight to what the scan means for him: diet, workout and the timeline.
+    router.replace("/plan");
   };
 
   if (!perm?.granted) {
@@ -244,6 +245,11 @@ function ScanFlow({
           <Text style={{ color: "#fff", fontSize: 20, fontWeight: "800" }}>
             {phase === "front" ? "Face the camera, fit inside the outline" : "Turn sideways (left side to camera)"}
           </Text>
+          {phase === "side" ? (
+            <Text style={{ color: "rgba(255,255,255,0.85)", fontSize: 13.5, fontFamily: fonts.sans }}>
+              Why the side? The front can't see depth. From the side we measure how deep your waist is (for a real waist size) and how far your head sits in front of your shoulders (tech neck).
+            </Text>
+          ) : null}
         </SafeAreaView>
         {count > 0 ? (
           <View pointerEvents="none" style={{ position: "absolute", top: 0, bottom: 0, left: 0, right: 0, alignItems: "center", justifyContent: "center" }}>
@@ -252,7 +258,7 @@ function ScanFlow({
         ) : null}
         <SafeAreaView edges={["bottom"]} style={{ position: "absolute", left: 0, right: 0, bottom: 0, padding: 16, gap: 10 }}>
           <Row>
-            <Button title="⟲ Flip" variant="soft" small onPress={() => setFacing((f) => (f === "front" ? "back" : "front"))} />
+            <Button title="Flip" variant="soft" small onPress={() => setFacing((f) => (f === "front" ? "back" : "front"))} />
             <Button title={count > 0 ? "Hold still…" : "Start 5s timer"} disabled={count > 0} onPress={startCountdown} style={{ flex: 1 }} />
           </Row>
           {phase === "side" ? <Button title="Skip side photo" variant="ghost" small onPress={() => {
@@ -275,7 +281,7 @@ function ScanFlow({
           </View>
         ) : null}
         <H2>Building your twin…</H2>
-        <Body dim>Mapping 33 body points · measuring proportions · pixelating</Body>
+        <Body dim>Mapping 33 body points · measuring proportions · building your twin</Body>
       </View>
     );
   }
@@ -328,7 +334,7 @@ function ScanFlow({
         <Label>Posture</Label>
         <Row>
           <Stat label="Posture score" value={`${m.postureScore}`} color={scoreColor(m.postureScore)} />
-          <Stat label="Head forward" value={`${m.headForwardDeg}°`} sub={m.headForwardDeg > 15 ? "Tech neck" : "Neutral"} />
+          <Stat label="Head forward" value={`${m.headForwardDeg}°`} sub={m.headForwardDeg > 15 ? "Tech neck · side photo" : "Neutral · side photo"} />
           <Stat label="Shoulder tilt" value={`${m.shoulderTiltDeg}°`} />
         </Row>
         <Bar value={m.postureScore} color={scoreColor(m.postureScore)} />
@@ -351,7 +357,7 @@ function ScanFlow({
         </Row>
         <Body dim style={{ fontSize: 11 }}>Estimates from photos for tracking change over time, not medical measurements.</Body>
       </Card>
-      <Button title="Save my twin" onPress={save} />
+      <Button title="Save & see my plan" onPress={save} />
       <Button title="Rescan" variant="ghost" onPress={() => { setFront(null); setResult(null); setPhase("front"); }} />
     </Screen>
   );

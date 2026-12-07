@@ -52,7 +52,9 @@ function target(g) {
   if (g === 'skin') return L === 'skin' ? (real.skin ? 0 : 1) : L === 'muscle' ? 0.08 : 0.07;
   if (g === 'skinReal') return L === 'skin' && real.skin ? 1 : 0;
   if (g === 'muscle') return L === 'muscle' && !real.muscle ? 1 : 0;
-  if (g === 'muscleReal' || g === 'muscleGlow') return L === 'muscle' && real.muscle ? 1 : 0;
+  if (g === 'muscleReal') return L === 'muscle' && real.muscle ? 1 : 0;
+  // The tap targets don't sit exactly on the generated muscles, so they are never drawn over it.
+  if (g === 'muscleGlow') return 0;
   if (g === 'organs') return L === 'organs' ? 1 : 0;
   if (g === 'skeleton') return L === 'skeleton' ? 1 : L === 'organs' ? 0.14 : 0;
   return 0;

@@ -68,7 +68,7 @@ function PartCard({ part, ctx, onClose }: { part: BodyPart; ctx: BodyCtx; onClos
         <View style={{ paddingHorizontal: 9, paddingVertical: 4, borderRadius: 3, backgroundColor: MOOD_COLOR[mood] }}>
           <Text style={{ fontFamily: fonts.monoMedium, fontSize: 10, letterSpacing: 1, color: colors.onAccent }}>{MOOD_TEXT[mood].toUpperCase()}</Text>
         </View>
-        <Text style={{ fontFamily: fonts.sans, fontSize: 12, color: colors.textDim }}>from your last {ctx.days || 0} days</Text>
+        <Text style={{ fontFamily: fonts.sans, fontSize: 12, color: colors.textDim }}>{ctx.days > 1 ? `from your last ${ctx.days} days` : "from today"}</Text>
       </Row>
       {reasons.length ? (
         <View style={{ gap: 6 }}>

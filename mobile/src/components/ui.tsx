@@ -5,6 +5,8 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import Svg, { Circle } from "react-native-svg";
 import { colors, fonts } from "@/lib/theme";
 import type { Source } from "@/lib/types";
+import { Icon } from "./Icon";
+import type { IconKey } from "./Icon";
 
 export function Screen({ children, scroll = true, padded = true }: { children: ReactNode; scroll?: boolean; padded?: boolean }) {
   const inner = <View style={[padded && { padding: 20, paddingBottom: 48 }, { gap: 16 }]}>{children}</View>;
@@ -50,6 +52,32 @@ export function Row({ children, style, gap = 8 }: { children: ReactNode; style?:
 /** A 1px rule, like the lines between entries in an atlas. */
 export function Hairline({ style }: { style?: StyleProp<ViewStyle> }) {
   return <View style={[{ height: StyleSheet.hairlineWidth, backgroundColor: colors.border, alignSelf: "stretch" }, style]} />;
+}
+
+/** A tappable row: icon, title, optional detail, chevron. The basic unit of every list. */
+export function ListRow({ icon, title, detail, onPress, right }: { icon: IconKey; title: string; detail?: string; onPress?: () => void; right?: ReactNode }) {
+  return (
+    <Pressable onPress={onPress} disabled={!onPress} style={({ pressed }) => ({ paddingVertical: 14, opacity: pressed ? 0.6 : 1 })}>
+      <Row gap={14}>
+        <Icon name={icon} size={19} color={colors.textDim} />
+        <View style={{ flex: 1, gap: 2 }}>
+          <Text style={{ fontFamily: fonts.sans, fontSize: 15.5, color: colors.text }}>{title}</Text>
+          {detail ? <Text style={{ fontFamily: fonts.sans, fontSize: 12.5, color: colors.textDim }}>{detail}</Text> : null}
+        </View>
+        {right ?? (onPress ? <Icon name="chevron" size={18} color={colors.textFaint} /> : null)}
+      </Row>
+    </Pressable>
+  );
+}
+
+/** Small secondary action: icon + word, no box. */
+export function IconAction({ icon, title, onPress }: { icon: IconKey; title: string; onPress: () => void }) {
+  return (
+    <Pressable onPress={onPress} hitSlop={6} style={({ pressed }) => ({ alignItems: "center", gap: 6, flex: 1, paddingVertical: 10, opacity: pressed ? 0.6 : 1 })}>
+      <Icon name={icon} size={20} />
+      <Text style={{ fontFamily: fonts.sans, fontSize: 12.5, color: colors.textDim }}>{title}</Text>
+    </Pressable>
+  );
 }
 
 const BUTTON = {

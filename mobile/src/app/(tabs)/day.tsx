@@ -1,27 +1,30 @@
 import * as ImagePicker from "expo-image-picker";
-import * as Location from "expo-location";
 import { router } from "expo-router";
 import { useState } from "react";
-import { Alert, Text, View } from "react-native";
-import { Body, Button, Card, H1, H2, Label, Row, Screen, SourceBadge } from "@/components/ui";
-import { BodyClock, QuestionCard, RippleChain } from "@/components/widgets";
+import { Alert, Pressable, Text, View } from "react-native";
+import { Icon } from "@/components/Icon";
+import type { IconKey } from "@/components/Icon";
+import { Body, H1, H2, Hairline, Label, ListRow, Row, Screen } from "@/components/ui";
+import { QuestionCard, RippleChain } from "@/components/widgets";
 import { prepareImage, readScreenTime } from "@/lib/ai";
-import { buildTimeline, clock, habitReceipt, rippleChain } from "@/lib/engine";
-import { detectPlace, mergeVisit } from "@/lib/sensors";
+import { buildTimeline, clock, rippleChain } from "@/lib/engine";
 import { useStore } from "@/lib/store";
-import { SYSTEM_META, colors, mono } from "@/lib/theme";
+import { colors, fonts } from "@/lib/theme";
 
-function Stepper({ label, value, unit, onChange, step }: { label: string; value: number; unit: string; onChange: (v: number) => void; step: number }) {
+/** One habit you can nudge by hand when the agent guessed wrong. */
+function LogRow({ icon, label, value, onMinus, onPlus }: { icon: IconKey; label: string; value: string; onMinus: () => void; onPlus: () => void }) {
+  const btn = (name: IconKey, onPress: () => void) => (
+    <Pressable onPress={onPress} hitSlop={6} style={({ pressed }) => ({ width: 34, height: 34, borderRadius: 17, borderWidth: 1, borderColor: colors.border, alignItems: "center", justifyContent: "center", opacity: pressed ? 0.6 : 1 })}>
+      <Icon name={name} size={16} />
+    </Pressable>
+  );
   return (
-    <Row style={{ justifyContent: "space-between" }}>
-      <Body>{label}</Body>
-      <Row>
-        <Button title="−" small variant="soft" onPress={() => onChange(Math.max(0, +(value - step).toFixed(2)))} />
-        <Text style={{ color: colors.text, fontFamily: mono, fontWeight: "800", minWidth: 70, textAlign: "center" }}>
-          {value}{unit}
-        </Text>
-        <Button title="+" small variant="soft" onPress={() => onChange(+(value + step).toFixed(2))} />
-      </Row>
+    <Row gap={14} style={{ paddingVertical: 10 }}>
+      <Icon name={icon} size={19} color={colors.textDim} />
+      <Text style={{ flex: 1, fontFamily: fonts.sans, fontSize: 15.5, color: colors.text }}>{label}</Text>
+      {btn("minus", onMinus)}
+      <Text style={{ width: 64, textAlign: "center", fontFamily: fonts.serif, fontSize: 22, color: colors.text }}>{value}</Text>
+      {btn("plus", onPlus)}
     </Row>
   );
 }
@@ -29,34 +32,10 @@ function Stepper({ label, value, unit, onChange, step }: { label: string; value:
 export default function DayScreen() {
   const store = useStore();
   const { today, systems, state } = store;
-  const [locating, setLocating] = useState(false);
   const [reading, setReading] = useState(false);
   if (!systems) return null;
   const timeline = buildTimeline(today);
   const ripple = rippleChain(today);
-  const receipt = habitReceipt(today, systems).filter((l) => l.total !== 0);
-
-  const locate = async () => {
-    setLocating(true);
-    try {
-      const place = await detectPlace(state.home);
-      if (!place) return Alert.alert("Location off", "Allow location to let the agent recognise places.");
-      store.updateToday((d) => ({ places: mergeVisit(d.places, place) }));
-      Alert.alert("📍 Detected", `${place.name} (${place.kind})`);
-    } catch (e) {
-      Alert.alert("Couldn't get location", String(e));
-    } finally {
-      setLocating(false);
-    }
-  };
-
-  const setHomeHere = async () => {
-    const perm = await Location.requestForegroundPermissionsAsync();
-    if (perm.status !== "granted") return;
-    const pos = await Location.getCurrentPositionAsync({});
-    store.setHome({ lat: pos.coords.latitude, lon: pos.coords.longitude });
-    Alert.alert("🏠 Home saved", "Your agent will now recognise when you're home.");
-  };
 
   const importScreenTime = async () => {
     const pick = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ["images"], quality: 1 });
@@ -70,99 +49,80 @@ export default function DayScreen() {
         lateScreenMin: Math.round(r.lateNightMinutes),
         apps: r.apps.sort((a, b) => b.minutes - a.minutes),
       });
-      Alert.alert("📱 Screen time read", `${Math.round(r.totalMinutes / 60 * 10) / 10}h total · top app ${r.apps[0]?.name ?? "n/a"}`);
-    } catch (e) {
-      Alert.alert("AI server unreachable", "Use the steppers below, or start the server (see Me → Settings).");
+    } catch {
+      Alert.alert("Couldn't read the screenshot", "Set the screen time with − and + instead.");
     } finally {
       setReading(false);
     }
   };
 
+  const setSleep = (v: number) =>
+    store.updateToday((d) => ({ sleepHours: v, sleepSource: "asked", wakeTime: d.wakeTime || 7, bedtime: (d.wakeTime || 7) - v + 24 }));
+
   return (
     <Screen>
-      <Label>Your day, written by your agent</Label>
-      <H1>Today</H1>
+      <View style={{ gap: 4 }}>
+        <Label>Written by your agent</Label>
+        <H1>Your day</H1>
+      </View>
 
       {state.questions.map((q) => (
         <QuestionCard key={q.id} q={q} onYes={() => store.answerQuestion(q, true)} onNo={() => store.answerQuestion(q, false)} />
       ))}
 
-      <Card>
-        <Label>🤖 Agent timeline</Label>
-        {timeline.length === 0 ? <Body dim>Nothing yet. Walk around, snap a meal, or tap "Where am I?". The agent fills the rest.</Body> : null}
-        {timeline.map((t, i) => (
-          <Row key={t.id + i} gap={10} style={{ alignItems: "flex-start" }}>
-            <Text style={{ color: colors.textFaint, fontFamily: mono, fontSize: 11, width: 52, marginTop: 3 }}>{clock(t.hour)}</Text>
-            <Text style={{ fontSize: 18 }}>{t.icon}</Text>
-            <View style={{ flex: 1, gap: 3 }}>
-              <Body style={{ fontWeight: "700" }}>{t.title}</Body>
-              <Body dim style={{ fontSize: 12 }}>{t.detail}</Body>
-              <SourceBadge source={t.source} />
-            </View>
-          </Row>
-        ))}
-        <Row>
-          <Button title="📍 Where am I?" small variant="soft" loading={locating} onPress={locate} style={{ flex: 1 }} />
-          <Button title="🏠 This is home" small variant="ghost" onPress={setHomeHere} style={{ flex: 1 }} />
-        </Row>
-      </Card>
-
-      <Card>
-        <Label>🌊 Ripple view: how today connects</Label>
-        <RippleChain nodes={ripple.nodes} tone={ripple.tone} />
-        <Body dim style={{ fontSize: 12 }}>
-          {ripple.tone === "bad" ? "One habit set off a chain reaction across your body." : "Good habits are compounding. Keep the chain going."}
-        </Body>
-      </Card>
-
-      <Card>
-        <Label>🕐 Body clock</Label>
-        <BodyClock day={today} />
-      </Card>
-
-      <Card>
-        <Label>🧾 Habit cost receipt</Label>
-        {receipt.length === 0 ? <Body dim>Your receipt appears as the day fills in.</Body> : null}
-        {receipt.map((l) => (
-          <View key={l.habit} style={{ gap: 2, paddingVertical: 4, borderBottomWidth: 1, borderBottomColor: colors.border, borderStyle: "dashed" }}>
-            <Row style={{ justifyContent: "space-between" }}>
-              <Body style={{ fontWeight: "700", flex: 1 }}>{l.label}</Body>
-              <Text style={{ color: l.total >= 0 ? colors.good : colors.bad, fontFamily: mono, fontWeight: "800" }}>
-                {l.total > 0 ? "+" : ""}{l.total}
-              </Text>
+      {/* Timeline */}
+      {timeline.length === 0 ? (
+        <Body dim>Nothing yet. Walk around or snap a meal, and your day fills itself in.</Body>
+      ) : (
+        <View>
+          {timeline.map((t, i) => (
+            <Row key={t.id + i} gap={14} style={{ alignItems: "flex-start", paddingVertical: 10 }}>
+              <Text style={{ width: 50, fontFamily: fonts.mono, fontSize: 11, color: colors.textDim, marginTop: 3 }}>{clock(t.hour)}</Text>
+              <Icon name={t.icon} size={17} color={colors.textDim} />
+              <View style={{ flex: 1, gap: 2 }}>
+                <Text style={{ fontFamily: fonts.sans, fontSize: 15, color: colors.text }}>{t.title}</Text>
+                <Text style={{ fontFamily: fonts.sans, fontSize: 12.5, color: colors.textDim }}>{t.detail}</Text>
+              </View>
             </Row>
-            <Text style={{ color: colors.textDim, fontSize: 11, fontFamily: mono }}>
-              {l.bySystem.map((b) => `${SYSTEM_META[b.key].emoji}${b.delta > 0 ? "+" : ""}${b.delta}`).join("  ")}
-            </Text>
-          </View>
-        ))}
-      </Card>
+          ))}
+        </View>
+      )}
 
-      <Card>
-        <Label>📱 Screen time</Label>
-        <Body dim style={{ fontSize: 12 }}>
-          Screenshot your Screen Time / Digital Wellbeing page. The AI reads it so you don't have to type.
-        </Body>
-        <Button title="📸 Import screenshot" small loading={reading} onPress={importScreenTime} />
-        {today.apps.length ? (
-          <Body dim style={{ fontSize: 12 }}>{today.apps.slice(0, 4).map((a) => `${a.name} ${a.minutes}m`).join(" · ")}</Body>
-        ) : null}
-        <Stepper label="Total" value={today.screenMin} unit="m" step={30} onChange={(v) => store.updateToday({ screenMin: v })} />
-        <Stepper label="After 11pm" value={today.lateScreenMin} unit="m" step={15} onChange={(v) => store.updateToday({ lateScreenMin: v })} />
-      </Card>
+      {/* How today connects */}
+      <H2 style={{ marginTop: 10 }}>How it connects</H2>
+      <RippleChain nodes={ripple.nodes} tone={ripple.tone} />
 
-      <Card>
-        <Label>😴 Sleep</Label>
-        <Body dim style={{ fontSize: 12 }}>Usually inferred from when your phone went quiet. Adjust if needed.</Body>
-        <Stepper
-          label="Hours slept" value={today.sleepHours} unit="h" step={0.5}
-          onChange={(v) => store.updateToday((d) => ({ sleepHours: v, sleepSource: "asked", wakeTime: d.wakeTime || 7, bedtime: (d.wakeTime || 7) - v + 24 }))}
+      {/* Quick log */}
+      <H2 style={{ marginTop: 10 }}>Adjust</H2>
+      <View>
+        <LogRow icon="sleep" label="Sleep" value={`${today.sleepHours}h`} onMinus={() => setSleep(Math.max(0, today.sleepHours - 0.5))} onPlus={() => setSleep(today.sleepHours + 0.5)} />
+        <Hairline />
+        <LogRow
+          icon="phone" label="Screen" value={`${Math.round((today.screenMin / 60) * 10) / 10}h`}
+          onMinus={() => store.updateToday({ screenMin: Math.max(0, today.screenMin - 30) })}
+          onPlus={() => store.updateToday({ screenMin: today.screenMin + 30 })}
         />
-        <Stepper label="Workout" value={today.workoutMin} unit="m" step={10} onChange={(v) => store.updateToday({ workoutMin: v })} />
-      </Card>
+        <Hairline />
+        <LogRow
+          icon="workout" label="Workout" value={`${today.workoutMin}m`}
+          onMinus={() => store.updateToday({ workoutMin: Math.max(0, today.workoutMin - 10) })}
+          onPlus={() => store.updateToday({ workoutMin: today.workoutMin + 10 })}
+        />
+      </View>
+      <Pressable onPress={importScreenTime} disabled={reading} hitSlop={6}>
+        <Text style={{ fontFamily: fonts.sans, fontSize: 13, color: colors.textDim, textDecorationLine: "underline" }}>
+          {reading ? "Reading screenshot…" : "Or read screen time from a screenshot"}
+        </Text>
+      </Pressable>
 
-      <H2>Focus</H2>
-      <Button title="🎯 Start a 25-min focus session" variant="soft" onPress={() => router.push("/focus")} />
+      {/* Check-ins */}
+      <View style={{ marginTop: 10 }}>
+        <Hairline />
+        <ListRow icon="pulse" title="Morning check-in" detail="Pulse from your fingertip and a reaction test" onPress={() => router.push("/checkin")} />
+        <Hairline />
+        <ListRow icon="timer" title="Focus session" detail="25 minutes, distractions counted" onPress={() => router.push("/focus")} />
+        <Hairline />
+      </View>
     </Screen>
   );
 }

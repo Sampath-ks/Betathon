@@ -51,10 +51,10 @@ export function scoreLabel(score: number): string {
 }
 
 export const SYSTEM_META = {
-  mind: { label: "Mind", emoji: "🧠", color: "#6E5A7E" },
-  heart: { label: "Heart", emoji: "❤️", color: "#8E2F28" },
-  energy: { label: "Energy", emoji: "⚡", color: "#B0822F" },
-  metabolism: { label: "Metabolism", emoji: "🔥", color: "#A65A32" },
-  muscles: { label: "Muscles", emoji: "💪", color: "#4F6478" },
-  recovery: { label: "Recovery", emoji: "😴", color: "#5F7A5C" },
+  mind: { label: "Mind", icon: "mind" as const, color: "#6E5A7E" },
+  heart: { label: "Heart", icon: "heart" as const, color: "#8E2F28" },
+  energy: { label: "Energy", icon: "energy" as const, color: "#B0822F" },
+  metabolism: { label: "Metabolism", icon: "metabolism" as const, color: "#A65A32" },
+  muscles: { label: "Muscles", icon: "workout" as const, color: "#4F6478" },
+  recovery: { label: "Recovery", icon: "sleep" as const, color: "#5F7A5C" },
 } as const;

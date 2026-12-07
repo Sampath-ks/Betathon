@@ -132,56 +132,52 @@ export default function FoodScreen() {
     setDraft(null);
   };
 
-  const ringData = [
-    { k: "calories" as const, color: colors.accent },
-    { k: "protein" as const, color: colors.blue },
-    { k: "carbs" as const, color: colors.warn },
-    { k: "fat" as const, color: colors.pink },
-  ];
+  const pct = Math.min(100, Math.round((totals.calories / targets.calories) * 100));
 
   return (
     <Screen>
-      <Label>Snap it. Know it.</Label>
-      <H1>Food</H1>
+      <View style={{ gap: 4 }}>
+        <Label>Snap it. Know it.</Label>
+        <H1>Food</H1>
+      </View>
 
-      <Card>
-        <Row style={{ justifyContent: "space-around" }}>
-          {ringData.map(({ k, color }) => (
-            <View key={k} style={{ alignItems: "center", gap: 4 }}>
-              <Ring value={totals[k]} max={targets[k]} color={color} size={70}>
-                <Text style={{ color: colors.text, fontWeight: "800", fontFamily: mono, fontSize: 13 }}>{Math.round(totals[k])}</Text>
-              </Ring>
-              <Text style={{ color: colors.textDim, fontSize: 11 }}>{NUTRIENT_META[k].label}</Text>
-              <Text style={{ color: colors.textFaint, fontSize: 10 }}>/ {targets[k]}{NUTRIENT_META[k].unit}</Text>
-            </View>
+      {/* Today's intake: one number, three macros, details on tap */}
+      <Pressable onPress={() => setShowAll((s) => !s)} style={{ gap: 10 }}>
+        <Row style={{ justifyContent: "space-between", alignItems: "flex-end" }}>
+          <Text style={{ fontFamily: fonts.serif, fontSize: 44, color: colors.text, lineHeight: 48 }}>
+            {Math.round(totals.calories)}
+            <Text style={{ fontFamily: fonts.sans, fontSize: 15, color: colors.textDim }}> / {targets.calories} kcal</Text>
+          </Text>
+        </Row>
+        <Bar value={pct} max={100} color={colors.text} height={2} />
+        <Row style={{ justifyContent: "space-between" }}>
+          {(["protein", "carbs", "fat"] as const).map((k) => (
+            <Text key={k} style={{ fontFamily: fonts.mono, fontSize: 11.5, color: colors.textDim }}>
+              {NUTRIENT_META[k].label.toUpperCase()} {Math.round(totals[k])}/{targets[k]}g
+            </Text>
           ))}
         </Row>
-        <Row style={{ justifyContent: "space-between", marginTop: 6 }}>
-          <Body>💧 Water</Body>
-          <Row gap={4}>
-            {Array.from({ length: 8 }).map((_, i) => (
-              <Pressable key={i} onPress={() => store.updateToday({ water: today.water === i + 1 ? i : i + 1 })}>
-                <Text style={{ fontSize: 20, opacity: i < today.water ? 1 : 0.25 }}>🥛</Text>
-              </Pressable>
-            ))}
-          </Row>
-        </Row>
-      </Card>
+        <Text style={{ fontFamily: fonts.sans, fontSize: 12.5, color: colors.textDim, textDecorationLine: "underline" }}>
+          {showAll ? "Hide nutrients" : "See all nutrients"}
+        </Text>
+      </Pressable>
+      {showAll ? <NutritionPanel n={totals} targets={targets} /> : null}
 
-      <Row>
-        <Button title="📸 Scan meal" onPress={() => openCamera("photo")} style={{ flex: 1 }} />
-        <Button title="▦ Barcode" variant="soft" onPress={() => openCamera("barcode")} style={{ flex: 1 }} />
-      </Row>
-      <Row>
-        <Button title="🖼 From gallery" variant="ghost" small onPress={fromGallery} style={{ flex: 1 }} />
-        <Button title="✍️ Pick from list" variant="ghost" small onPress={() => setPickerOpen(true)} style={{ flex: 1 }} />
-      </Row>
+      {/* One clear action, three quiet alternatives */}
+      <View style={{ gap: 4, marginTop: 6 }}>
+        <Button title="Scan a meal" onPress={() => openCamera("photo")} />
+        <Row>
+          <IconAction icon="barcode" title="Barcode" onPress={() => openCamera("barcode")} />
+          <IconAction icon="image" title="Gallery" onPress={fromGallery} />
+          <IconAction icon="search" title="Search" onPress={() => setPickerOpen(true)} />
+        </Row>
+      </View>
 
       {busy ? (
-        <Card style={{ alignItems: "center" }}>
-          <ActivityIndicator color={colors.accent} />
+        <Row gap={10}>
+          <ActivityIndicator color={colors.text} />
           <Body dim>{busy}</Body>
-        </Card>
+        </Row>
       ) : null}
 
       {draftMeal && draftTotals ? (

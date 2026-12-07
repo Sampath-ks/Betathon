@@ -200,25 +200,25 @@ export interface RippleNode {
 export function rippleChain(day: DayLog): { tone: "bad" | "good"; nodes: RippleNode[] } {
   const n = dayNutrients(day);
   const bad: RippleNode[] = [];
-  if (day.lateScreenMin >= 30) bad.push({ icon: "📱", label: `${day.lateScreenMin}m on phone after 11pm` });
-  if (lateMeal(day)) bad.push({ icon: "🌙", label: "Late heavy dinner" });
-  if (day.sleepHours > 0 && day.sleepHours < 6.5) bad.push({ icon: "😴", label: `Only ${day.sleepHours.toFixed(1)}h sleep` });
+  if (day.lateScreenMin >= 30) bad.push({ icon: "phone", label: `${day.lateScreenMin}m on phone after 11pm` });
+  if (lateMeal(day)) bad.push({ icon: "moon", label: "Late heavy dinner" });
+  if (day.sleepHours > 0 && day.sleepHours < 6.5) bad.push({ icon: "sleep", label: `Only ${day.sleepHours.toFixed(1)}h sleep` });
   if (day.heartRate > 80 || (day.sleepHours > 0 && day.sleepHours < 6))
-    bad.push({ icon: "❤️", label: day.heartRate ? `Stress up: pulse ${day.heartRate}` : "Stress hormones up" });
+    bad.push({ icon: "heart", label: day.heartRate ? `Stress up: pulse ${day.heartRate}` : "Stress hormones up" });
   if (n.sugar > 45 || day.meals.some((m) => m.glycemic === "spike"))
-    bad.push({ icon: "🍩", label: `Sugar cravings (${r0(n.sugar)}g)` });
-  if (day.workoutMin === 0) bad.push({ icon: "🏋️", label: "Skipped workout" });
+    bad.push({ icon: "sugar", label: `Sugar cravings (${r0(n.sugar)}g)` });
+  if (day.workoutMin === 0) bad.push({ icon: "workout", label: "Skipped workout" });
   if (day.distractions > 5 || (day.sleepHours > 0 && day.sleepHours < 6))
-    bad.push({ icon: "🧠", label: day.distractions ? `Focus broke ${day.distractions}×` : "Foggy focus" });
+    bad.push({ icon: "mind", label: day.distractions ? `Focus broke ${day.distractions}×` : "Foggy focus" });
   if (bad.length >= 3) return { tone: "bad", nodes: bad };
 
   const good: RippleNode[] = [];
-  if (day.steps >= 7000) good.push({ icon: "🚶", label: `${day.steps.toLocaleString()} steps` });
-  if (day.workoutMin > 0) good.push({ icon: "💪", label: `${day.workoutMin}m workout` });
-  if (day.lateScreenMin < 20) good.push({ icon: "📵", label: "Phone down before bed" });
-  if (day.sleepHours >= 7) good.push({ icon: "😴", label: `${day.sleepHours.toFixed(1)}h deep sleep` });
-  if (day.focusMin >= 45) good.push({ icon: "🧠", label: `${day.focusMin}m sharp focus` });
-  good.push({ icon: "⚡", label: "Energy up tomorrow" });
+  if (day.steps >= 7000) good.push({ icon: "steps", label: `${day.steps.toLocaleString()} steps` });
+  if (day.workoutMin > 0) good.push({ icon: "workout", label: `${day.workoutMin}m workout` });
+  if (day.lateScreenMin < 20) good.push({ icon: "phone", label: "Phone down before bed" });
+  if (day.sleepHours >= 7) good.push({ icon: "sleep", label: `${day.sleepHours.toFixed(1)}h deep sleep` });
+  if (day.focusMin >= 45) good.push({ icon: "mind", label: `${day.focusMin}m sharp focus` });
+  good.push({ icon: "energy", label: "Energy up tomorrow" });
   return bad.length > good.length ? { tone: "bad", nodes: bad } : { tone: "good", nodes: good };
 }
 
@@ -241,14 +241,14 @@ export function forecast(day: DayLog, s: Systems): ForecastItem[] {
   const wake = day.wakeTime || 7;
   const items: ForecastItem[] = [];
   if (day.sleepHours > 0 && day.sleepHours < 6.5)
-    items.push({ icon: "☁️", title: "Energy dip 2–4pm", detail: "Sleep debt hits after lunch. Plan light tasks then and take a walk." });
-  else items.push({ icon: "☀️", title: "Steady energy", detail: "Your battery should last the whole day." });
-  items.push({ icon: "🎯", title: `Peak focus ${clock(wake + 2.5)}–${clock(wake + 4.5)}`, detail: "Schedule your hardest work here." });
+    items.push({ icon: "dip", title: "Energy dip 2–4pm", detail: "Sleep debt hits after lunch. Plan light tasks then and take a walk." });
+  else items.push({ icon: "sun", title: "Steady energy", detail: "Your battery should last the whole day." });
+  items.push({ icon: "focus", title: `Peak focus ${clock(wake + 2.5)}–${clock(wake + 4.5)}`, detail: "Schedule your hardest work here." });
   if (s.muscles.score < 65 && day.workoutMin === 0)
-    items.push({ icon: "💪", title: "Good day to train", detail: `Muscles are under-used. Try a session around ${clock(wake + 11)}.` });
+    items.push({ icon: "workout", title: "Good day to train", detail: `Muscles are under-used. Try a session around ${clock(wake + 11)}.` });
   if (day.lateScreenMin > 45)
-    items.push({ icon: "⛈", title: "Sleep storm risk", detail: "Late screens are delaying sleep. Phone away by 11pm." });
-  items.push({ icon: "🌙", title: `Best sleep window ${clock(wake - 8.25 + 24)}`, detail: "Lights out then gives you a full 8h." });
+    items.push({ icon: "storm", title: "Sleep storm risk", detail: "Late screens are delaying sleep. Phone away by 11pm." });
+  items.push({ icon: "moon", title: `Best sleep window ${clock(wake - 8.25 + 24)}`, detail: "Lights out then gives you a full 8h." });
   return items;
 }
 
@@ -279,15 +279,15 @@ export interface TwinMood {
 export function twinMood(day: DayLog, s: Systems): TwinMood {
   const score = twinScore(s);
   if (day.sleepHours > 0 && day.sleepHours < 6)
-    return { state: "tired", aura: "#4F6478", bubble: "💤", slouch: 0.7, bobMs: 2600, caption: "Running on low sleep" };
+    return { state: "tired", aura: "#4F6478", bubble: "", slouch: 0.7, bobMs: 2600, caption: "Running on low sleep" };
   if (day.heartRate > 85 || s.heart.score < 45)
-    return { state: "stressed", aura: "#8E2F28", bubble: "💢", slouch: 0.3, bobMs: 700, caption: "Stress is high" };
+    return { state: "stressed", aura: "#8E2F28", bubble: "", slouch: 0.3, bobMs: 700, caption: "Stress is high" };
   if (day.lateScreenMin > 60 || day.screenMin > 300)
-    return { state: "screen", aura: "#6E5A7E", bubble: "📱", slouch: 0.6, bobMs: 2000, caption: "Too much screen time" };
+    return { state: "screen", aura: "#6E5A7E", bubble: "", slouch: 0.6, bobMs: 2000, caption: "Too much screen time" };
   if (s.metabolism.score < 50)
-    return { state: "sluggish", aura: "#A65A32", bubble: "🍔", slouch: 0.4, bobMs: 2200, caption: "Food is weighing you down" };
+    return { state: "sluggish", aura: "#A65A32", bubble: "", slouch: 0.4, bobMs: 2200, caption: "Food is weighing you down" };
   if (score >= 72)
-    return { state: "thriving", aura: "#5F7A5C", bubble: day.workoutMin > 0 ? "💦" : "✨", slouch: 0, bobMs: 1100, caption: "Thriving" };
+    return { state: "thriving", aura: "#5F7A5C", bubble: "", slouch: 0, bobMs: 1100, caption: "Thriving" };
   return { state: "okay", aura: "#8A847A", bubble: "", slouch: 0.15, bobMs: 1500, caption: "Holding steady" };
 }
 
@@ -297,11 +297,11 @@ export function buildTimeline(day: DayLog): TimelineEntry[] {
   const out: TimelineEntry[] = [];
   if (day.sleepHours > 0)
     out.push({
-      id: "sleep", hour: day.wakeTime || 7, icon: "😴", title: `Woke up · ${day.sleepHours.toFixed(1)}h sleep`,
+      id: "sleep", hour: day.wakeTime || 7, icon: "sleep", title: `Woke up · ${day.sleepHours.toFixed(1)}h sleep`,
       detail: `Asleep ${clock(day.bedtime)} → awake ${clock(day.wakeTime)}`, source: day.sleepSource,
     });
   for (const p of day.places) {
-    const icon = { gym: "🏋️", food: "🍽", work: "💼", home: "🏠", park: "🌳", other: "📍" }[p.kind];
+    const icon = { gym: "workout", food: "food", work: "work", home: "home", park: "park", other: "place" }[p.kind];
     out.push({
       id: p.id, hour: hourOf(p.start), icon, title: `${p.name}`,
       detail: `${p.minutes} min${p.kind === "gym" ? " · workout detected" : ""}`, source: p.confirmed ? "asked" : "inferred",
@@ -310,19 +310,19 @@ export function buildTimeline(day: DayLog): TimelineEntry[] {
   for (const m of day.meals) {
     const cals = Math.round(m.items.reduce((s, i) => s + i.calories, 0));
     out.push({
-      id: m.id, hour: hourOf(m.time), icon: "🍛", title: m.name,
+      id: m.id, hour: hourOf(m.time), icon: "meal", title: m.name,
       detail: `${cals} kcal · score ${m.score} · ${m.glycemic === "spike" ? "sugar spike" : m.glycemic}`,
       source: m.source === "photo" || m.source === "barcode" ? "measured" : "asked",
     });
   }
   if (day.focusMin > 0)
-    out.push({ id: "focus", hour: 11, icon: "🎯", title: `${day.focusMin}m deep focus`, detail: `${day.distractions} distractions`, source: "measured" });
+    out.push({ id: "focus", hour: 11, icon: "focus", title: `${day.focusMin}m deep focus`, detail: `${day.distractions} distractions`, source: "measured" });
   if (day.heartRate > 0)
-    out.push({ id: "hr", hour: (day.wakeTime || 7) + 0.3, icon: "❤️", title: `Morning scan · ${day.heartRate} bpm`, detail: day.reactionMs ? `Reaction ${day.reactionMs}ms` : "Fingertip pulse", source: "measured" });
+    out.push({ id: "hr", hour: (day.wakeTime || 7) + 0.3, icon: "heart", title: `Morning scan · ${day.heartRate} bpm`, detail: day.reactionMs ? `Reaction ${day.reactionMs}ms` : "Fingertip pulse", source: "measured" });
   if (day.steps > 0)
-    out.push({ id: "steps", hour: 20, icon: "🚶", title: `${day.steps.toLocaleString()} steps`, detail: "Phone step counter", source: "measured" });
+    out.push({ id: "steps", hour: 20, icon: "steps", title: `${day.steps.toLocaleString()} steps`, detail: "Phone step counter", source: "measured" });
   if (day.lateScreenMin > 0)
-    out.push({ id: "screen", hour: 23.2, icon: "📱", title: `${day.lateScreenMin}m screen after 11pm`, detail: day.apps[0] ? `Mostly ${day.apps[0].name}` : "Late-night phone use", source: day.apps.length ? "measured" : "inferred" });
+    out.push({ id: "screen", hour: 23.2, icon: "phone", title: `${day.lateScreenMin}m screen after 11pm`, detail: day.apps[0] ? `Mostly ${day.apps[0].name}` : "Late-night phone use", source: day.apps.length ? "measured" : "inferred" });
   return out.sort((a, b) => a.hour - b.hour);
 }
 

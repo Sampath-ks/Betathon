@@ -6,11 +6,15 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { Icon } from "@/components/Icon";
 import { Button, Row } from "@/components/ui";
 import { askOrgan } from "@/lib/ai";
+import { buildCoach, fmtH } from "@/lib/coach";
+import type { Coach } from "@/lib/coach";
+import { buildPlan } from "@/lib/plan";
+import type { Plan } from "@/lib/plan";
 import { dayNutrients, morningBrief } from "@/lib/engine";
 import { useStore } from "@/lib/store";
 import { SYSTEM_META, colors } from "@/lib/theme";
 import { SYSTEM_KEYS } from "@/lib/types";
-import type { SystemKey, Systems } from "@/lib/types";
+import type { DayLog, SystemKey, Systems } from "@/lib/types";
 
 interface Msg {
   from: "me" | SystemKey;
@@ -19,19 +23,56 @@ interface Msg {
 
 const SUGGESTIONS = ["Why am I tired?", "How are you doing today?", "What should I eat next?", "What's hurting you most?"];
 
-function offlineReply(organ: SystemKey, systems: Systems, action: string): string {
+/**
+ * Answers the question that was asked, from today's own numbers, when the AI server
+ * can't be reached. Intent is matched by keywords; anything unmatched gets the organ's
+ * status plus the next thing on the coach list.
+ */
+function offlineReply(organ: SystemKey, systems: Systems, action: string, q: string, ctx: { today: DayLog; coach: Coach; plan: Plan }): string {
+  const { today, coach, plan } = ctx;
   const s = systems[organ];
   const worst = s.reasons.filter((r) => r.delta < 0)[0];
   const best = s.reasons.filter((r) => r.delta > 0)[0];
   const name = SYSTEM_META[organ].label.toLowerCase();
-  let text = `I'm your ${name}, running at ${s.score}/100 today.`;
-  if (worst) text += ` What's hurting me most: ${worst.text.toLowerCase()} (${worst.delta}).`;
-  if (best) text += ` What's helping: ${best.text.toLowerCase()} (+${best.delta}).`;
-  return `${text} One thing for me: ${action.toLowerCase()}.`;
+  const ql = q.toLowerCase();
+  const has = (...w: string[]) => w.some((x) => ql.includes(x));
+  const nextOf = (kind: string) => coach.items.find((i) => i.kind === kind);
+  const sleep = today.sleepHours;
+  const status = `I'm your ${name}, at ${s.score}/100 today.`;
+
+  if (has("tired", "sleepy", "exhaust", "energy", "fatigue", "lazy")) {
+    const bits: string[] = [];
+    if (sleep && sleep < 7) bits.push(`you slept ${sleep.toFixed(1)} h, under the 7 h I need`);
+    if ((today.lateScreenMin ?? 0) > 30) bits.push(`${today.lateScreenMin} min of screen after bedtime`);
+    if (today.steps < 3000) bits.push(`only ${today.steps.toLocaleString()} steps so far, and sitting still drains me`);
+    if (today.water < 6) bits.push(`${today.water} glasses of water`);
+    const why = bits.length ? `Mostly: ${bits.join("; ")}.` : "Your numbers look fine, so it may be a post-meal dip or stress.";
+    return `${status} ${why} Right now: a 10-minute walk outside and a glass of water beat caffeine. ${coach.sleep.note}`;
+  }
+  if (has("eat", "food", "hungry", "meal", "diet", "protein", "lunch", "dinner", "breakfast", "snack")) {
+    const m = nextOf("eat");
+    return `${status} You have about ${plan.today.caloriesLeft} kcal and ${plan.today.proteinLeft} g protein left for today. ${m ? `${m.title} at ${fmtH(m.time)}: ${m.detail}` : "You've covered today's food, so stick to water."}`;
+  }
+  if (has("sleep", "bed", "night", "insomnia", "wake")) {
+    return `${status} ${sleep ? `Last night: ${sleep.toFixed(1)} h.` : ""} Tonight: caffeine stops at ${fmtH(coach.sleep.caffeineCutoff)}, screens off at ${fmtH(coach.sleep.screensOff)}, in bed by ${fmtH(coach.sleep.bedtime)}. ${coach.sleep.note}`;
+  }
+  if (has("exercise", "workout", "gym", "train", "walk", "steps", "move", "run")) {
+    const m = nextOf("move");
+    return `${status} ${plan.today.stepsLeft > 0 ? `${plan.today.stepsLeft.toLocaleString()} steps to go today.` : "Step goal done."} ${m ? `${m.title} at ${fmtH(m.time)}: ${m.detail}` : "Keep it light, it's close to bedtime: 10 minutes of stretching."} You have ${coach.awakeLeft.toFixed(1)} h awake left.`;
+  }
+  if (has("stress", "anxious", "anxiety", "sad", "depress", "lonely", "angry", "overwhelm", "mind", "mood")) {
+    return `${status} I feel it too: stress shows up as a faster pulse and shallow breathing. Try 2 minutes of box breathing on the Mind screen (in 4, hold 4, out 4, hold 4). If it has been heavy for weeks, please talk to someone; in India you can call Tele-MANAS on 14416, free and 24/7.`;
+  }
+  if (has("hurt", "pain", "wrong", "worst", "problem", "bad")) {
+    return `${status} ${worst ? `What's hurting me most: ${worst.text.toLowerCase()} (${worst.delta}).` : "Nothing is dragging me down much today."} One thing for me: ${action.toLowerCase()}.`;
+  }
+  // "How are you" and anything else.
+  const nx = coach.items[0];
+  return `${status}${worst ? ` Hurting: ${worst.text.toLowerCase()} (${worst.delta}).` : ""}${best ? ` Helping: ${best.text.toLowerCase()} (+${best.delta}).` : ""} ${nx ? `Next for you: ${nx.title.toLowerCase()} at ${fmtH(nx.time)}.` : `One thing for me: ${action.toLowerCase()}.`}`;
 }
 
 export default function ChatScreen() {
-  const { systems, today, state } = useStore();
+  const { systems, today, state, latestScan } = useStore();
   const [organ, setOrgan] = useState<SystemKey>("heart");
   const [input, setInput] = useState("");
   const [msgs, setMsgs] = useState<Msg[]>([
@@ -61,7 +102,9 @@ export default function ChatScreen() {
       reply = await askOrgan(state.settings.serverUrl, organ, q, context);
     } catch {
       const action = morningBrief(today, systems).find((b) => b.key === organ)?.action ?? "a 10-minute walk and a glass of water";
-      reply = offlineReply(organ, systems, action);
+      const plan = buildPlan(state.profile!, latestScan?.metrics ?? null, today, latestScan?.date ?? null);
+      const coach = buildCoach(state.profile!, today, systems, plan);
+      reply = offlineReply(organ, systems, action, q, { today, coach, plan });
     }
     setMsgs((m) => [...m, { from: organ, text: reply }]);
     setLoading(false);

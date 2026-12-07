@@ -5,7 +5,7 @@ import { defaultServerUrl } from "./ai";
 import { DEMO_PROFILE, dateKey, demoHistory, emptyDay, isDemoProfile } from "./demo";
 import { computeSystems } from "./engine";
 import type {
-  BodyScan, DayLog, SpinCapture, Experiment, Meal, PendingQuestion, Profile, Settings, Systems,
+  BodyScan, BrainScores, DayLog, JournalEntry, SpinCapture, Experiment, Meal, PendingQuestion, Profile, Settings, Systems,
 } from "./types";
 
 const STORAGE_KEY = "bodyverse/state/v1";
@@ -21,6 +21,8 @@ export interface AppState {
   home: { lat: number; lon: number } | null;
   lastActive: string | null;
   spin: SpinCapture | null;
+  journal: JournalEntry[];
+  brain: BrainScores;
 }
 
 const initialState = (): AppState => ({
@@ -37,6 +39,8 @@ const initialState = (): AppState => ({
   home: null,
   lastActive: null,
   spin: null,
+  journal: [],
+  brain: {},
 });
 
 interface Store {
@@ -54,6 +58,8 @@ interface Store {
   removeMeal: (id: string) => void;
   addScan: (scan: BodyScan) => void;
   setSpin: (spin: SpinCapture | null) => void;
+  addJournal: (e: JournalEntry) => void;
+  recordGame: (game: string, score: number) => void;
   loadDemo: () => void;
   /** Leave demo mode: drop the fake history and start tracking the real user. */
   exitDemo: () => void;
@@ -111,6 +117,13 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       removeMeal: (id: string) => updateToday((d) => ({ meals: d.meals.filter((m) => m.id !== id) })),
       addScan: (scan: BodyScan) => setState((s) => ({ ...s, scans: [...s.scans, scan] })),
       setSpin: (spin: SpinCapture | null) => setState((s) => ({ ...s, spin })),
+      addJournal: (e: JournalEntry) => setState((s) => ({ ...s, journal: [...(s.journal ?? []), e].slice(-200) })),
+      recordGame: (game: string, score: number) =>
+        setState((s) => {
+          const prev = (s.brain ?? {})[game];
+          const entry = { best: Math.max(prev?.best ?? 0, score), last: score, plays: (prev?.plays ?? 0) + 1, at: new Date().toISOString() };
+          return { ...s, brain: { ...(s.brain ?? {}), [game]: entry } };
+        }),
       loadDemo: () =>
         setState((s) => {
           const days: Record<string, DayLog> = {};

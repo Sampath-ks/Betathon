@@ -3,6 +3,7 @@ import { useEffect } from "react";
 import { Pressable, Text, View } from "react-native";
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated";
 import { AnatomyReveal } from "@/components/AnatomyReveal";
+import { CoachCard } from "@/components/CoachCard";
 import { Icon } from "@/components/Icon";
 import type { IconKey } from "@/components/Icon";
 import { Body, H1, H2, Label, ListRow, Row, Screen, Stat } from "@/components/ui";
@@ -94,9 +95,13 @@ export default function BodyScreen() {
 
       <TwinFigure day={today} />
 
+      <CoachCard />
+
       <View>
         <ListRow icon="plan" title="Your plan" detail="What to eat, which workout, time left" onPress={() => router.push("/plan")} />
         <ListRow icon="spin" title="Body in 360°" detail={state.spin ? "Turn and zoom your recording" : "Record a 12-second turn-around"} onPress={() => router.push("/spin")} />
+        <ListRow icon="mind" title="Mind" detail="Mood check-in, breathing, grounding, journal" onPress={() => router.push("/mind")} />
+        <ListRow icon="games" title="Brain games" detail="Train memory, focus and speed" onPress={() => router.push("/games")} />
       </View>
 
       <Row style={{ justifyContent: "space-between", alignItems: "flex-end", marginTop: 8 }}>

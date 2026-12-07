@@ -200,3 +200,16 @@ export interface Settings {
   serverUrl: string;
   sources: Record<"steps" | "location" | "sleep" | "camera" | "ai", boolean>;
 }
+
+/** One mental-health check-in: a mood, what's behind it, and optional journal lines. */
+export interface JournalEntry {
+  id: string;
+  at: string; // ISO time
+  mood: 1 | 2 | 3 | 4 | 5;
+  tags: string[];
+  good?: string[]; // "three good things"
+  note?: string;
+}
+
+/** Best scores for the brain games, keyed by game id. */
+export type BrainScores = Record<string, { best: number; last: number; plays: number; at: string }>;

@@ -11,11 +11,42 @@ export function defaultServerUrl(): string {
   return host ? `http://${host}:8787` : "http://localhost:8787";
 }
 
+/** USB-forwarded address (adb reverse tcp:8787 tcp:8787): works even when the phone is on mobile data. */
+const USB_URL = "http://127.0.0.1:8787";
+let resolved: { from: string; url: string } | null = null;
+
+async function healthy(url: string, ms = 2500): Promise<boolean> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), ms);
+  try {
+    const res = await fetch(`${url}/health`, { signal: controller.signal });
+    return res.ok;
+  } catch {
+    return false;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/** The saved address first, then USB. Remembered so only the first call pays for the check. */
+export async function reachableServer(serverUrl: string): Promise<string | null> {
+  if (resolved?.from === serverUrl) return resolved.url;
+  for (const url of [serverUrl, USB_URL]) {
+    if (await healthy(url)) {
+      resolved = { from: serverUrl, url };
+      return url;
+    }
+  }
+  return null;
+}
+
 async function post<T>(serverUrl: string, path: string, body: unknown, timeoutMs = 60000): Promise<T> {
+  const base = await reachableServer(serverUrl);
+  if (!base) throw new Error("AI server not reachable");
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
-    const res = await fetch(`${serverUrl}${path}`, {
+    const res = await fetch(`${base}${path}`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(body),
@@ -30,6 +61,11 @@ async function post<T>(serverUrl: string, path: string, body: unknown, timeoutMs
 }
 
 export async function pingServer(serverUrl: string): Promise<boolean> {
+  resolved = null;
+  return (await reachableServer(serverUrl)) != null;
+}
+
+export async function pingServerDirect(serverUrl: string): Promise<boolean> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 4000);
   try {

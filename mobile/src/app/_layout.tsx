@@ -47,6 +47,8 @@ export default function RootLayout() {
             <Stack.Screen name="me" options={{ animation: "slide_from_right" }} />
             <Stack.Screen name="plan" options={{ animation: "slide_from_right" }} />
             <Stack.Screen name="spin" options={{ animation: "slide_from_right" }} />
+            <Stack.Screen name="mind" options={{ animation: "slide_from_right" }} />
+            <Stack.Screen name="games" options={{ animation: "slide_from_right" }} />
             <Stack.Screen name="story" options={{ animation: "slide_from_right" }} />
           </Stack>
         </StoreProvider>

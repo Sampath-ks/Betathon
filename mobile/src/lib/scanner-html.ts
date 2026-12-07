@@ -91,10 +91,10 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 function buildSprite(img, mask, box, anchorsY) {
   const W = img.naturalWidth, H = img.naturalHeight;
   const data = pixelsOf(img);
-  const GH = 96, GW = 48;
+  const GH = 128, GW = 64;
   const bw = box.x1 - box.x0, bh = box.y1 - box.y0;
-  let cell = bh / 92;
-  if (bw / cell > GW - 4) cell = bw / (GW - 4);
+  let cell = bh / 122;
+  if (bw / cell > GW - 4) cell = bw / (GW - 6);
   const usedW = Math.round(bw / cell), usedH = Math.round(bh / cell);
   const offX = Math.floor((GW - usedW) / 2), offY = Math.max(1, GH - 1 - usedH);
   const colors = [];

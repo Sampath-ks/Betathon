@@ -1,4 +1,4 @@
-import { Text } from "react-native";
+import { ArrowUpToLine, Hand, MoveHorizontal } from "lucide-react-native";
 import Svg, { Rect } from "react-native-svg";
 import { EXERCISES } from "@/lib/exercise/config";
 import type { ExerciseId } from "@/lib/exercise/types";
@@ -17,8 +17,9 @@ export function Dumbbell({ size = 26, color = colors.text }: { size?: number; co
   );
 }
 
-/** The exercise's icon: a drawn dumbbell for bicep curls, otherwise its emoji. */
+/** The exercise's icon: a drawn dumbbell for bicep curls, Lucide line icons for the rest (no emoji). */
 export function ExerciseIcon({ id, size = 26 }: { id: ExerciseId; size?: number }) {
   if (id === "bicepCurl") return <Dumbbell size={size * 1.3} />;
-  return <Text style={{ fontSize: size * 0.95 }}>{EXERCISES[id].emoji}</Text>;
+  const C = id === "lateralRaise" ? MoveHorizontal : id === "shoulderPress" ? ArrowUpToLine : Hand;
+  return <C size={size} color={colors.text} strokeWidth={1.5} accessibilityLabel={EXERCISES[id].name} />;
 }

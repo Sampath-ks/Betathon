@@ -1,8 +1,6 @@
 import { router } from "expo-router";
-import { useEffect } from "react";
 import { Pressable, Text, View } from "react-native";
-import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated";
-import { AnatomyReveal } from "@/components/AnatomyReveal";
+import { BodyExplorer } from "@/components/BodyExplorer";
 import { CoachCard } from "@/components/CoachCard";
 import { HabitCostCard } from "@/components/HabitCostCard";
 import { Icon } from "@/components/Icon";
@@ -10,7 +8,6 @@ import type { IconKey } from "@/components/Icon";
 import { Body, H1, H2, Label, ListRow, Row, Screen, Stat } from "@/components/ui";
 import { QuestionCard, SystemList } from "@/components/widgets";
 import { twinScore } from "@/lib/engine";
-import { useHeroMetrics } from "@/lib/hero";
 import { useMotion } from "@/lib/sensors";
 import { useStore } from "@/lib/store";
 import { colors, fonts, scoreColor, scoreLabel } from "@/lib/theme";
@@ -60,25 +57,18 @@ function ScanButtons({ faceDone, bodyDone, spinDone }: { faceDone: boolean; body
 }
 
 /**
- * The same anatomy plate as the hero. It grows in from the size it had at the end of
- * onboarding, so arriving here feels like turning a page rather than changing apps.
+ * The 3D body: turn it 360�, hold to see muscle, organs and skeleton, tap a part for
+ * what it does and what your habits are doing to it. Falls back to the 2D plate offline.
  */
 function TwinFigure({ day }: { day: DayLog }) {
-  const m = useHeroMetrics();
   const motion = useMotion(true);
-  const grow = useSharedValue(m.smallW / m.twinW);
-  useEffect(() => {
-    grow.value = withTiming(1, { duration: 700, easing: Easing.out(Easing.cubic) });
-  }, [grow]);
-  const style = useAnimatedStyle(() => ({ transform: [{ scale: grow.value }] }));
   const motionWord = { still: "Still", moving: "Moving", active: "Active" }[motion.level];
 
   return (
     <View style={{ alignItems: "center", gap: 12 }}>
-      <Animated.View style={[{ transformOrigin: "top" }, style]}>
-        <AnatomyReveal width={m.twinW} holdToReveal day={day} />
-      </Animated.View>
-      <Label style={{ textAlign: "center" }}>Hold the body to look inside</Label>
+      <View style={{ alignSelf: "stretch" }}>
+        <BodyExplorer day={day} />
+      </View>
       <Row style={{ alignSelf: "stretch", borderTopWidth: 1, borderBottomWidth: 1, borderColor: colors.border, paddingVertical: 14 }}>
         <Stat label="Steps" value={day.steps.toLocaleString()} />
         <Stat label="Active min" value={String(day.activeMin ?? 0)} />

@@ -1,4 +1,4 @@
-import { router } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
 import { useRef, useState } from "react";
 import type { ComponentRef } from "react";
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, TextInput, View } from "react-native";
@@ -73,7 +73,10 @@ function offlineReply(organ: SystemKey, systems: Systems, action: string, q: str
 
 export default function ChatScreen() {
   const { systems, today, state, latestScan } = useStore();
-  const [organ, setOrgan] = useState<SystemKey>("heart");
+  const params = useLocalSearchParams<{ organ?: string }>();
+  const [organ, setOrgan] = useState<SystemKey>(
+    SYSTEM_KEYS.includes(params.organ as SystemKey) ? (params.organ as SystemKey) : "heart",
+  );
   const [input, setInput] = useState("");
   const [msgs, setMsgs] = useState<Msg[]>([
     { from: "heart", text: "Hey, it's your heart. Pick any part of your body and ask it anything." },

@@ -1,0 +1,55 @@
+{
+  "expo": {
+    "name": "BodyVerse",
+    "slug": "bodyverse",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "dark",
+    "ios": {
+      "supportsTablet": true,
+      "infoPlist": {
+        "NSMotionUsageDescription": "BodyVerse counts your steps to update your body twin.",
+        "NSCameraUsageDescription": "BodyVerse uses the camera to scan your body, your meals and your pulse.",
+        "NSLocationWhenInUseUsageDescription": "BodyVerse detects places like the gym to fill in your day automatically."
+      },
+      "bundleIdentifier": "com.betathon.bodyverse"
+    },
+    "android": {
+      "adaptiveIcon": {
+        "backgroundColor": "#070A14",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "predictiveBackGestureEnabled": false,
+      "package": "com.betathon.bodyverse",
+      "permissions": [
+        "CAMERA",
+        "ACTIVITY_RECOGNITION",
+        "ACCESS_COARSE_LOCATION",
+        "ACCESS_FINE_LOCATION"
+      ]
+    },
+    "web": {
+      "favicon": "./assets/favicon.png"
+    },
+    "plugins": [
+      "expo-router",
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "BodyVerse uses the camera to scan your body, your meals and your pulse."
+        }
+      ],
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "BodyVerse detects places like the gym to fill in your day automatically."
+        }
+      ]
+    ],
+    "scheme": "bodyverse",
+    "backgroundColor": "#070A14"
+  }
+}

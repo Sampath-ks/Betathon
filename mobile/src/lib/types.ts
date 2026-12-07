@@ -1,0 +1,162 @@
+export type SystemKey = "mind" | "heart" | "energy" | "metabolism" | "muscles" | "recovery";
+export const SYSTEM_KEYS: SystemKey[] = ["mind", "heart", "energy", "metabolism", "muscles", "recovery"];
+
+export type Goal = "lose_fat" | "build_muscle" | "more_energy" | "better_sleep";
+export type Sex = "male" | "female" | "other";
+
+export interface Profile {
+  name: string;
+  age: number;
+  heightCm: number;
+  weightKg: number;
+  sex: Sex;
+  goal: Goal;
+}
+
+export interface Nutrients {
+  calories: number;
+  protein: number;
+  carbs: number;
+  fat: number;
+  fiber: number;
+  sugar: number;
+  sodium: number; // mg
+  iron: number; // mg
+  calcium: number; // mg
+  potassium: number; // mg
+  vitA: number; // mcg
+  vitC: number; // mg
+  vitD: number; // mcg
+  vitB12: number; // mcg
+}
+
+export interface FoodItem extends Nutrients {
+  name: string;
+  portion: string;
+  grams: number;
+}
+
+export type Glycemic = "spike" | "steady" | "low";
+
+export interface Meal {
+  id: string;
+  time: string; // ISO
+  name: string;
+  items: FoodItem[];
+  score: number;
+  glycemic: Glycemic;
+  impact: string;
+  tips: string[];
+  source: "photo" | "barcode" | "manual" | "order";
+}
+
+export type Source = "measured" | "inferred" | "asked";
+
+export type PlaceKind = "gym" | "food" | "work" | "home" | "park" | "other";
+
+export interface PlaceVisit {
+  id: string;
+  kind: PlaceKind;
+  name: string;
+  start: string; // ISO
+  minutes: number;
+  confirmed?: boolean;
+}
+
+export interface AppUsage {
+  name: string;
+  minutes: number;
+  category: "social" | "video" | "work" | "games" | "other";
+}
+
+export interface DayLog {
+  date: string; // YYYY-MM-DD
+  steps: number;
+  sleepHours: number;
+  bedtime: number; // hours since 18:00 of previous day expressed as clock hour, e.g. 23.5 or 25.25 (=1:15am)
+  wakeTime: number; // clock hour, e.g. 7.0
+  sleepSource: Source;
+  screenMin: number;
+  lateScreenMin: number; // after 11pm
+  apps: AppUsage[];
+  workoutMin: number;
+  focusMin: number;
+  distractions: number;
+  meals: Meal[];
+  water: number; // glasses
+  mood: number; // 1..5, 0 = unknown
+  heartRate: number; // bpm, 0 = unknown
+  reactionMs: number; // 0 = unknown
+  places: PlaceVisit[];
+}
+
+export interface SystemScore {
+  score: number;
+  reasons: Reason[];
+}
+
+export interface Reason {
+  text: string;
+  delta: number;
+  habit: string; // grouping key for the habit receipt
+}
+
+export type Systems = Record<SystemKey, SystemScore>;
+
+export interface Sprite {
+  w: number;
+  h: number;
+  palette: string[];
+  /** Row-major palette indexes, -1 = transparent. */
+  pixels: number[];
+  /** Row indexes of body landmarks inside the sprite. */
+  anchors: { headEnd: number; shoulder: number; waist: number; hip: number };
+}
+
+export interface BodyMetrics {
+  shoulderHipRatio: number;
+  waistHeightRatio: number;
+  symmetry: number; // 0..100
+  postureScore: number; // 0..100
+  headForwardDeg: number;
+  shoulderTiltDeg: number;
+  bodyShape: string;
+  legTorsoRatio: number;
+}
+
+export interface BodyScan {
+  date: string; // ISO
+  metrics: BodyMetrics;
+  sprite: Sprite;
+  landmarks?: { x: number; y: number }[];
+  photoUri?: string;
+}
+
+export interface TimelineEntry {
+  id: string;
+  hour: number;
+  icon: string;
+  title: string;
+  detail: string;
+  source: Source;
+}
+
+export interface PendingQuestion {
+  id: string;
+  kind: "sleep" | "place" | "meal";
+  text: string;
+  payload: Record<string, unknown>;
+}
+
+export interface Experiment {
+  id: string;
+  title: string;
+  startDate: string;
+  days: number;
+  baseline: number;
+}
+
+export interface Settings {
+  serverUrl: string;
+  sources: Record<"steps" | "location" | "sleep" | "camera" | "ai", boolean>;
+}

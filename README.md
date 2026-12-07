@@ -128,22 +128,77 @@ Priority: 🔴 must have · 🟠 differentiator · 🟡 extra · ⚪ trust and p
 👤 Me       → body scan, check-ins, weekly story, privacy, Demo Mode
 ```
 
-## Planned tech stack
+## Tech stack
 
 | Layer | Tool |
 |---|---|
-| Mobile app | React Native (Expo) |
-| Body points and outline | Google ML Kit / MediaPipe (on-device) |
-| Steps | Health Connect (Android) / Apple HealthKit (iOS) |
-| Location | Expo Location with geofences |
-| AI (food recognition, agent, chat) | Claude API, through a small backend so the key stays off the phone |
-| Nutrition data | USDA FoodData Central, an Indian food table, Open Food Facts |
+| Mobile app | React Native, Expo SDK 58, Expo Router, TypeScript |
+| Body scan (on-device) | MediaPipe Pose Landmarker (33 points + body outline) running in a hidden WebView |
+| Pixel twin | Body outline → 24×48 sprite, drawn with `react-native-svg` |
+| Fingertip heart rate | Camera + flash, red-channel PPG, heart rate + HRV (RMSSD) |
+| Steps | Phone step counter (`expo-sensors` Pedometer), no watch needed |
+| Places / gym detection | `expo-location` + OpenStreetMap Overpass place types |
+| AI (food photos, screen time, story, organ chat) | Claude (`claude-opus-5-5`) through `/server`, so the API key never ships in the app |
+| Nutrition | Claude vision estimates, built-in Indian food table (offline), Open Food Facts (barcodes) |
+| Storage | AsyncStorage, all on the phone |
 
-## Build plan
+---
 
-1. **Core 🔴:** body scan, pixel twin, system scores, auto-tracking, food scan, Ripple View, Future Self, Demo Mode
-2. **Differentiators 🟠:** posture analysis, fingertip heart rate, reaction test, Talk to Your Body, Body Forecast, Meal Impact Prediction
-3. **Extras 🟡:** everything else, if time allows
+## Run it
+
+### 1. AI server (laptop)
+
+```bash
+cd server
+npm install
+cp .env.example .env        # add ANTHROPIC_API_KEY, or sign in with `ant auth login`
+npm start                   # http://0.0.0.0:8787
+```
+
+### 2. Mobile app
+
+```bash
+cd mobile
+npm install
+npx expo start              # scan the QR code with Expo Go on your phone
+```
+
+The phone and laptop must be on the **same Wi-Fi**. The app finds the server automatically on port 8787. To change it, go to **Me → AI server**.
+
+**No server? The app still works.** Food falls back to the built-in food list, organ chat and stories use local logic, and the body scan always runs on the phone.
+
+**Presenting?** Go to **Me → Load demo story**. It plays two weeks: a rough exam week, then a reset week.
+
+### Project structure
+
+```
+mobile/src/app/        screens (Expo Router)
+  (tabs)/index.tsx     Twin: pixel twin, X-ray, systems, morning brief, story
+  (tabs)/day.tsx       agent timeline, ripple view, body clock, habit receipt, screen time
+  (tabs)/food.tsx      photo/barcode/list food scan, full nutrition, water, gaps
+  (tabs)/future.tsx    what-if sliders, today vs future twin, 7-day experiment
+  (tabs)/me.tsx        scans + evolution, privacy, server, demo
+  scan.tsx             full-body camera scan
+  checkin.tsx          fingertip pulse, reaction test, mood
+  chat.tsx             talk to your body
+  story.tsx            weekly body story
+  focus.tsx            focus timer
+mobile/src/lib/
+  engine.ts            twin engine: system scores with reasons, ripple, forecast, future projection
+  sensors.ts           auto-tracking agent: steps, places, workouts, sleep inference
+  scanner-html.ts      on-device MediaPipe body scan + heart-rate pages
+  nutrition.ts         nutrient maths, targets, offline food table, Open Food Facts
+  demo.ts              two-week demo story
+server/src/index.ts    Claude proxy: /api/food, /api/screentime, /api/story, /api/chat
+```
+
+### Build status
+
+✅ Built: everything 🔴, plus posture analysis, fingertip heart rate, reaction test, Talk to Your Body, Body Forecast, Meal Impact Prediction, barcode scan, Body Clock, Habit Cost Receipt, Weekly Body Story, Body Age, scan evolution timeline, 7-day experiment, privacy panel, water tracker, focus sessions.
+
+🚧 Needs a development build (not Expo Go): background geofencing, Health Connect / HealthKit step history on Android, per-app screen time on Android. Until then, the app counts steps while it's open, checks location when it's opened, and reads screen time from a screenshot.
+
+⏭ Not built yet: food orders from email, learned usual meals, smart push nudges, twin outfits/achievements.
 
 ---
 

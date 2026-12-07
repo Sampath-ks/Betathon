@@ -279,16 +279,16 @@ export interface TwinMood {
 export function twinMood(day: DayLog, s: Systems): TwinMood {
   const score = twinScore(s);
   if (day.sleepHours > 0 && day.sleepHours < 6)
-    return { state: "tired", aura: "#4DA3FF", bubble: "💤", slouch: 0.7, bobMs: 2600, caption: "Running on low sleep" };
+    return { state: "tired", aura: "#4F6478", bubble: "💤", slouch: 0.7, bobMs: 2600, caption: "Running on low sleep" };
   if (day.heartRate > 85 || s.heart.score < 45)
-    return { state: "stressed", aura: "#FF5C7A", bubble: "💢", slouch: 0.3, bobMs: 700, caption: "Stress is high" };
+    return { state: "stressed", aura: "#8E2F28", bubble: "💢", slouch: 0.3, bobMs: 700, caption: "Stress is high" };
   if (day.lateScreenMin > 60 || day.screenMin > 300)
-    return { state: "screen", aura: "#3C7CFF", bubble: "📱", slouch: 0.6, bobMs: 2000, caption: "Too much screen time" };
+    return { state: "screen", aura: "#6E5A7E", bubble: "📱", slouch: 0.6, bobMs: 2000, caption: "Too much screen time" };
   if (s.metabolism.score < 50)
-    return { state: "sluggish", aura: "#FF8A4C", bubble: "🍔", slouch: 0.4, bobMs: 2200, caption: "Food is weighing you down" };
+    return { state: "sluggish", aura: "#A65A32", bubble: "🍔", slouch: 0.4, bobMs: 2200, caption: "Food is weighing you down" };
   if (score >= 72)
-    return { state: "thriving", aura: "#3BE38A", bubble: day.workoutMin > 0 ? "💦" : "✨", slouch: 0, bobMs: 1100, caption: "Thriving" };
-  return { state: "okay", aura: "#7C5CFF", bubble: "", slouch: 0.15, bobMs: 1500, caption: "Holding steady" };
+    return { state: "thriving", aura: "#5F7A5C", bubble: day.workoutMin > 0 ? "💦" : "✨", slouch: 0, bobMs: 1100, caption: "Thriving" };
+  return { state: "okay", aura: "#8A847A", bubble: "", slouch: 0.15, bobMs: 1500, caption: "Holding steady" };
 }
 
 // ---------- Timeline ----------

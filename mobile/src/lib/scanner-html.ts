@@ -8,7 +8,7 @@
 
 export const BODY_SCANNER_HTML = `<!DOCTYPE html>
 <html><head><meta name="viewport" content="width=device-width,initial-scale=1" /></head>
-<body style="margin:0;background:#070A14">
+<body style="margin:0;background:#F2ECE7">
 <script type="module">
 import { FilesetResolver, PoseLandmarker } from "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.3.0/vision_bundle.mjs";
 
@@ -228,7 +228,7 @@ init();
 /** Fingertip heart rate: camera + torch, red-channel photoplethysmography. */
 export const HEART_RATE_HTML = `<!DOCTYPE html>
 <html><head><meta name="viewport" content="width=device-width,initial-scale=1" /></head>
-<body style="margin:0;background:#070A14;overflow:hidden">
+<body style="margin:0;background:#F2ECE7;overflow:hidden">
 <video id="v" playsinline muted autoplay style="width:100%;height:100vh;object-fit:cover;opacity:0.85"></video>
 <canvas id="c" width="40" height="40" style="display:none"></canvas>
 <script>

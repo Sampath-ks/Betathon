@@ -1,11 +1,11 @@
-{
+﻿{
   "expo": {
     "name": "BodyVerse",
     "slug": "bodyverse",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
-    "userInterfaceStyle": "dark",
+    "userInterfaceStyle": "light",
     "ios": {
       "supportsTablet": true,
       "infoPlist": {
@@ -50,6 +50,6 @@
       ]
     ],
     "scheme": "bodyverse",
-    "backgroundColor": "#070A14"
+    "backgroundColor": "#F2ECE7"
   }
 }

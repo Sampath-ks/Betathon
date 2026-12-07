@@ -64,6 +64,11 @@ half4 main(float2 p) {
 
   // Only the body dissolves; the paper around it stays still.
   float body = smoothstep(0.03, 0.08, max(distance(s.rgb, paper), distance(m.rgb, paper)));
+  // The shorts are clothing, not skin: keep them as they are (dark and colourless on the skin plate).
+  float lum = dot(s.rgb, float3(0.299, 0.587, 0.114));
+  float sat = max(s.r, max(s.g, s.b)) - min(s.r, min(s.g, s.b));
+  float cloth = (1.0 - smoothstep(0.32, 0.42, lum)) * (1.0 - smoothstep(0.06, 0.12, sat));
+  body *= 1.0 - cloth;
   float4 c = mix(s, m, mask * body);
 
   // Soft light caught on the rim of the water.
@@ -132,7 +137,8 @@ export function AnatomyReveal({
   const pan = usePanGesture({
     enabled: interactive,
     minDistance: 0,
-    ...(holdToReveal ? { activateAfterLongPress: 160 } : {}),
+    // 0 = activate on touch. The worklets compiler can't take a spread here.
+    activateAfterLongPress: holdToReveal ? 160 : 0,
     onBegin: (e) => {
       tx.value = e.x;
       ty.value = e.y;

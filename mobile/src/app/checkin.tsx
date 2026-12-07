@@ -130,7 +130,7 @@ function ReactionStep({ onDone }: { onDone: (ms: number) => void }) {
     } else arm();
   };
 
-  const bg = { idle: colors.card, wait: "#5A1A2A", go: "#14824A", early: "#7A5A10" }[phase];
+  const bg = { idle: colors.card, wait: "#8E2F28", go: "#5F7A5C", early: "#B0822F" }[phase];
   const text = {
     idle: "Tap to start. When the screen turns GREEN, tap as fast as you can.",
     wait: "Wait for green…",

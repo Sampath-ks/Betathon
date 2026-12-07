@@ -1,23 +1,18 @@
-import { useCameraPermissions } from "expo-camera";
-import * as Location from "expo-location";
 import { router } from "expo-router";
 import { Pedometer } from "expo-sensors";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import Animated, { Easing, FadeIn, FadeInDown, interpolate, useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated";
+import { AnatomyReveal } from "@/components/AnatomyReveal";
+import { Body, Button, H1, Hairline, Label, Row } from "@/components/ui";
 import { isDemoProfile } from "@/lib/demo";
-import { Pressable, Text, TextInput, View } from "react-native";
-import { PixelTwin } from "@/components/PixelTwin";
-import { Body, Button, Card, H1, H2, Label, Row, Screen } from "@/components/ui";
-import { defaultSprite } from "@/lib/pixel";
+import { useHeroMetrics } from "@/lib/hero";
+import { PERM_ACTION, usePermissions } from "@/lib/permissions";
+import type { PermKey, PermState } from "@/lib/permissions";
+import { useMotion } from "@/lib/sensors";
 import { useStore } from "@/lib/store";
-import { colors } from "@/lib/theme";
-import type { Goal, Profile, Sex } from "@/lib/types";
-
-const GOALS: { key: Goal; emoji: string; label: string }[] = [
-  { key: "more_energy", emoji: "⚡", label: "More energy" },
-  { key: "lose_fat", emoji: "🔥", label: "Lose fat" },
-  { key: "build_muscle", emoji: "💪", label: "Build muscle" },
-  { key: "better_sleep", emoji: "😴", label: "Sleep better" },
-];
+import { colors, fonts } from "@/lib/theme";
+import type { Profile, Sex } from "@/lib/types";
 
 function Field({ label, value, onChange, numeric, placeholder }: { label: string; value: string; onChange: (v: string) => void; numeric?: boolean; placeholder?: string }) {
   return (
@@ -29,7 +24,7 @@ function Field({ label, value, onChange, numeric, placeholder }: { label: string
         keyboardType={numeric ? "numeric" : "default"}
         placeholder={placeholder}
         placeholderTextColor={colors.textFaint}
-        style={{ backgroundColor: colors.bgSoft, borderRadius: 12, borderWidth: 1, borderColor: colors.border, color: colors.text, padding: 12, fontSize: 16 }}
+        style={styles.input}
       />
     </View>
   );
@@ -37,33 +32,59 @@ function Field({ label, value, onChange, numeric, placeholder }: { label: string
 
 function Choice({ selected, onPress, children }: { selected: boolean; onPress: () => void; children: string }) {
   return (
-    <Pressable
-      onPress={onPress}
-      style={{
-        flex: 1, padding: 12, borderRadius: 12, borderWidth: 1, alignItems: "center",
-        borderColor: selected ? colors.accent : colors.border, backgroundColor: selected ? colors.accent + "26" : colors.bgSoft,
-      }}
-    >
-      <Text style={{ color: colors.text, fontWeight: "700" }}>{children}</Text>
+    <Pressable onPress={onPress} style={[styles.choice, selected && { borderColor: colors.text, backgroundColor: colors.card }]}>
+      <Text style={{ color: selected ? colors.text : colors.textDim, fontFamily: fonts.sansMedium }}>{children}</Text>
     </Pressable>
   );
 }
 
+/** Live step count since this screen opened: proof the phone's step counter is working. */
+function useLiveSteps(enabled: boolean) {
+  const [steps, setSteps] = useState(0);
+  useEffect(() => {
+    if (!enabled) return;
+    const sub = Pedometer.watchStepCount((r) => setSteps(r.steps));
+    return () => sub.remove();
+  }, [enabled]);
+  return steps;
+}
+
 export default function Onboarding() {
   const { state, setProfile, loadDemo } = useStore();
+  const m = useHeroMetrics();
   // Never pre-fill the form with the demo person's details.
   const p = isDemoProfile(state.profile) ? null : state.profile;
   const [step, setStep] = useState(p ? 1 : 0);
+  const [touched, setTouched] = useState(false);
   const [name, setName] = useState(p?.name ?? "");
   const [age, setAge] = useState(p ? String(p.age) : "");
   const [height, setHeight] = useState(p ? String(p.heightCm) : "");
   const [weight, setWeight] = useState(p ? String(p.weightKg) : "");
   const [sex, setSex] = useState<Sex>(p?.sex ?? "male");
-  const [goal, setGoal] = useState<Goal>(p?.goal ?? "more_energy");
-  const [camPerm, requestCam] = useCameraPermissions();
   const profileReady = name.trim().length > 0 && Number(age) > 0 && Number(height) > 0 && Number(weight) > 0;
-  const [locGranted, setLocGranted] = useState(false);
-  const [stepsGranted, setStepsGranted] = useState(false);
+
+  // 0 = full hero, 1 = figure tucked at the top while the form appears beneath it.
+  const progress = useSharedValue(step > 0 ? 1 : 0);
+  useEffect(() => {
+    progress.value = withTiming(step > 0 ? 1 : 0, { duration: 750, easing: Easing.inOut(Easing.cubic) });
+  }, [step, progress]);
+
+  const heroTop = m.insets.top + 44;
+  const tuckedTop = m.insets.top + 12;
+  const figureStyle = useAnimatedStyle(() => ({
+    transform: [
+      { translateY: interpolate(progress.value, [0, 1], [0, tuckedTop - heroTop]) },
+      { scale: interpolate(progress.value, [0, 1], [1, m.smallScale]) },
+    ],
+  }));
+  const heroTextStyle = useAnimatedStyle(() => ({
+    opacity: interpolate(progress.value, [0, 0.4], [1, 0], "clamp"),
+    transform: [{ translateY: interpolate(progress.value, [0, 1], [0, 30]) }],
+  }));
+  const formStyle = useAnimatedStyle(() => ({
+    opacity: interpolate(progress.value, [0.45, 1], [0, 1], "clamp"),
+    transform: [{ translateY: interpolate(progress.value, [0, 1], [40, 0]) }],
+  }));
 
   const save = () => {
     const profile: Profile = {
@@ -72,129 +93,253 @@ export default function Onboarding() {
       heightCm: Math.max(100, Math.min(230, Number(height) || 170)),
       weightKg: Math.max(30, Math.min(250, Number(weight) || 68)),
       sex,
-      goal,
     };
     setProfile(profile);
   };
 
-  if (step === 0) {
-    return (
-      <Screen>
-        <View style={{ alignItems: "center", marginTop: 24, gap: 12 }}>
-          <PixelTwin sprite={defaultSprite()} height={260} aura={colors.accent} bubble="✨" />
-          <H1 style={{ textAlign: "center", fontSize: 34 }}>BodyVerse</H1>
-          <Body dim style={{ textAlign: "center" }}>
-            Your life. Your body. Your digital twin.{"\n"}A living pixel version of you that shows how every meal, step, hour of sleep and scroll changes your body.
-          </Body>
-        </View>
-        <Button title="Create my twin" onPress={() => setStep(1)} />
-        <Button
-          title="▶ Try the demo story"
-          variant="ghost"
-          onPress={() => {
-            loadDemo();
-            router.replace("/");
-          }}
-        />
-      </Screen>
-    );
-  }
-
-  if (step === 1) {
-    return (
-      <Screen>
-        <Label>Step 1 of 3</Label>
-        <H1>About you</H1>
-        <Body dim>Your twin uses this to calibrate calories, protein and body age.</Body>
-        <Card>
-          <Field label="Name" value={name} onChange={setName} placeholder="Your name" />
-          <Row gap={10}>
-            <Field label="Age" value={age} onChange={setAge} numeric placeholder="e.g. 20" />
-            <Field label="Height (cm)" value={height} onChange={setHeight} numeric placeholder="e.g. 170" />
-            <Field label="Weight (kg)" value={weight} onChange={setWeight} numeric placeholder="e.g. 65" />
-          </Row>
-          <Label>Sex (for nutrition targets)</Label>
-          <Row>
-            <Choice selected={sex === "male"} onPress={() => setSex("male")}>Male</Choice>
-            <Choice selected={sex === "female"} onPress={() => setSex("female")}>Female</Choice>
-            <Choice selected={sex === "other"} onPress={() => setSex("other")}>Other</Choice>
-          </Row>
-        </Card>
-        <H2>Your main goal</H2>
-        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 10 }}>
-          {GOALS.map((g) => (
-            <Pressable
-              key={g.key}
-              onPress={() => setGoal(g.key)}
-              style={{
-                width: "47%", flexGrow: 1, padding: 16, borderRadius: 16, borderWidth: 1, gap: 6,
-                borderColor: goal === g.key ? colors.accent : colors.border, backgroundColor: goal === g.key ? colors.accent + "26" : colors.card,
-              }}
-            >
-              <Text style={{ fontSize: 26 }}>{g.emoji}</Text>
-              <Text style={{ color: colors.text, fontWeight: "700" }}>{g.label}</Text>
-            </Pressable>
-          ))}
-        </View>
-        <Button
-          title={profileReady ? "Next" : "Fill in name, age, height and weight"}
-          disabled={!profileReady}
-          onPress={() => { save(); setStep(2); }}
-        />
-      </Screen>
-    );
-  }
-
-  if (step === 2) {
-    const perms = [
-      {
-        emoji: "📷", title: "Camera", why: "Scan your body, snap meals, read your pulse from your fingertip.",
-        granted: !!camPerm?.granted, ask: requestCam,
-      },
-      {
-        emoji: "🚶", title: "Motion & steps", why: "Count steps with the phone's built-in step counter. No watch needed.",
-        granted: stepsGranted, ask: async () => setStepsGranted((await Pedometer.requestPermissionsAsync()).granted),
-      },
-      {
-        emoji: "📍", title: "Location", why: "Recognise the gym, restaurants and your workplace so your day fills itself in.",
-        granted: locGranted, ask: async () => setLocGranted((await Location.requestForegroundPermissionsAsync()).granted),
-      },
-    ];
-    return (
-      <Screen>
-        <Label>Step 2 of 3</Label>
-        <H1>Let your agent watch</H1>
-        <Body dim>You live, the agent fills in your day. Each permission is optional and can be switched off later in Privacy.</Body>
-        {perms.map((pm) => (
-          <Card key={pm.title}>
-            <Row>
-              <Text style={{ fontSize: 26 }}>{pm.emoji}</Text>
-              <View style={{ flex: 1 }}>
-                <H2 style={{ fontSize: 16 }}>{pm.title}</H2>
-                <Body dim style={{ fontSize: 13 }}>{pm.why}</Body>
-              </View>
-            </Row>
-            <Button title={pm.granted ? "✓ Allowed" : "Allow"} small variant={pm.granted ? "soft" : "primary"} disabled={pm.granted} onPress={() => pm.ask()} />
-          </Card>
-        ))}
-        <Body dim style={{ fontSize: 12 }}>🔒 Body-scan photos are processed on your phone and never uploaded.</Body>
-        <Button title="Next" onPress={() => setStep(3)} />
-      </Screen>
-    );
-  }
-
   return (
-    <Screen>
-      <Label>Step 3 of 3</Label>
-      <H1>Build your twin</H1>
-      <Body dim>
-        A 20-second camera scan turns you into a pixel twin and measures your proportions and posture. Prop your phone up, step back about 2.5 m, and stand against a plain wall.
-      </Body>
-      <View style={{ alignItems: "center" }}>
-        <PixelTwin sprite={defaultSprite(sex)} height={220} aura={colors.accent2} bubble="📷" />
-      </View>
-      <Button title="📷 Scan my body now" onPress={() => router.replace("/scan")} />
-      <Button title="Later, show my twin" variant="ghost" onPress={() => router.replace("/")} />
-    </Screen>
+    <View style={{ flex: 1, backgroundColor: colors.bg }}>
+      {/* Masthead */}
+      <Animated.View style={[styles.masthead, { top: m.insets.top + 12 }, heroTextStyle]} pointerEvents="none">
+        <Text style={styles.wordmark}>BODYVERSE</Text>
+        <Text style={styles.plateNo}>PLATE I · ANTERIOR</Text>
+      </Animated.View>
+
+      {/* The figure: one element from hero to form, so the transition never cuts. */}
+      <Animated.View
+        style={[
+          { position: "absolute", top: heroTop, left: (m.W - m.bigW) / 2, width: m.bigW, height: m.bigH, transformOrigin: "top" },
+          figureStyle,
+        ]}
+      >
+        <AnatomyReveal width={m.bigW} interactive={step === 0} intro={step === 0} onFirstTouch={() => setTouched(true)} />
+      </Animated.View>
+
+      {/* Hero text */}
+      {step === 0 ? (
+        <Animated.View style={[styles.heroText, { paddingBottom: m.insets.bottom + 18 }, heroTextStyle]}>
+          <Text style={styles.headline}>
+            Your body,{"\n"}
+            <Text style={{ fontFamily: fonts.serifItalic, color: colors.accent }}>beneath the surface.</Text>
+          </Text>
+          <Text style={[styles.hint, touched && { opacity: 0 }]}>TOUCH AND DRAG TO LOOK UNDER THE SKIN</Text>
+          <Button title="Begin" onPress={() => setStep(1)} />
+          <Pressable
+            onPress={() => {
+              loadDemo();
+              router.replace("/");
+            }}
+            hitSlop={10}
+          >
+            <Text style={styles.demoLink}>See a sample week first</Text>
+          </Pressable>
+        </Animated.View>
+      ) : null}
+
+      {/* Form, under the tucked figure */}
+      {step > 0 ? (
+        <Animated.View style={[{ position: "absolute", left: 0, right: 0, bottom: 0, top: tuckedTop + m.smallH + 10 }, formStyle]}>
+          <ScrollView contentContainerStyle={{ padding: 22, paddingBottom: m.insets.bottom + 32, gap: 18 }} keyboardShouldPersistTaps="handled">
+            {step === 1 ? (
+              <StepAbout
+                key="about"
+                {...{ name, setName, age, setAge, height, setHeight, weight, setWeight, sex, setSex, profileReady }}
+                onNext={() => { save(); setStep(2); }}
+              />
+            ) : null}
+            {step === 2 ? <StepSenses key="senses" onNext={() => setStep(3)} /> : null}
+            {step === 3 ? <StepScan key="scan" /> : null}
+          </ScrollView>
+        </Animated.View>
+      ) : null}
+    </View>
   );
 }
+
+function StepHeader({ n, title, sub }: { n: number; title: string; sub: string }) {
+  return (
+    <Animated.View entering={FadeInDown.duration(450)} style={{ gap: 8 }}>
+      <Label>Step {n} of 3</Label>
+      <H1>{title}</H1>
+      <Body dim>{sub}</Body>
+    </Animated.View>
+  );
+}
+
+function StepAbout(props: {
+  name: string; setName: (v: string) => void;
+  age: string; setAge: (v: string) => void;
+  height: string; setHeight: (v: string) => void;
+  weight: string; setWeight: (v: string) => void;
+  sex: Sex; setSex: (v: Sex) => void;
+  profileReady: boolean;
+  onNext: () => void;
+}) {
+  return (
+    <>
+      <StepHeader n={1} title="About you" sub="Your twin uses this to size your body and set daily targets." />
+      <Animated.View entering={FadeIn.delay(120).duration(450)} style={{ gap: 16 }}>
+        <Field label="Name" value={props.name} onChange={props.setName} placeholder="Your name" />
+        <Row gap={12}>
+          <Field label="Age" value={props.age} onChange={props.setAge} numeric placeholder="20" />
+          <Field label="Height cm" value={props.height} onChange={props.setHeight} numeric placeholder="170" />
+          <Field label="Weight kg" value={props.weight} onChange={props.setWeight} numeric placeholder="65" />
+        </Row>
+        <Label>Sex · for nutrition targets</Label>
+        <Row gap={10}>
+          <Choice selected={props.sex === "male"} onPress={() => props.setSex("male")}>Male</Choice>
+          <Choice selected={props.sex === "female"} onPress={() => props.setSex("female")}>Female</Choice>
+          <Choice selected={props.sex === "other"} onPress={() => props.setSex("other")}>Other</Choice>
+        </Row>
+        <Button title={props.profileReady ? "Continue" : "Fill in all four fields"} disabled={!props.profileReady} onPress={props.onNext} />
+      </Animated.View>
+    </>
+  );
+}
+
+const STATE_COLOR: Record<PermState, string> = {
+  granted: colors.good,
+  undetermined: colors.textFaint,
+  denied: colors.warn,
+  blocked: colors.bad,
+  unavailable: colors.textFaint,
+};
+
+function SenseRow({
+  n, title, body, status, statusColor, action, onAction, children,
+}: {
+  n: number;
+  title: string;
+  body: string;
+  status: string;
+  statusColor: string;
+  action?: string;
+  onAction?: () => void;
+  children?: React.ReactNode;
+}) {
+  return (
+    <Animated.View entering={FadeInDown.delay(80 * n).duration(420)} style={{ gap: 8 }}>
+      <Row style={{ alignItems: "flex-start" }} gap={14}>
+        <Text style={styles.num}>{String(n).padStart(2, "0")}</Text>
+        <View style={{ flex: 1, gap: 4 }}>
+          <Row style={{ justifyContent: "space-between" }}>
+            <Text style={styles.senseTitle}>{title}</Text>
+            <Row gap={6}>
+              <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: statusColor }} />
+              <Text style={styles.status}>{status}</Text>
+            </Row>
+          </Row>
+          <Body dim style={{ fontSize: 13.5 }}>{body}</Body>
+          {children}
+          {action && onAction ? (
+            <Pressable onPress={onAction} hitSlop={8} style={styles.action}>
+              <Text style={styles.actionText}>{action} →</Text>
+            </Pressable>
+          ) : null}
+        </View>
+      </Row>
+      <Hairline style={{ marginTop: 8 }} />
+    </Animated.View>
+  );
+}
+
+function StepSenses({ onNext }: { onNext: () => void }) {
+  const { states, request } = usePermissions();
+  const motion = useMotion(true);
+  const liveSteps = useLiveSteps(states.motion === "granted");
+
+  const permRow = (key: PermKey) => {
+    const s = states[key];
+    const needsAction = s === "undetermined" || s === "denied" || s === "blocked";
+    return {
+      status: s === "blocked" ? "Turned off" : s === "granted" ? "On" : s === "unavailable" ? "Unavailable" : "Off",
+      statusColor: STATE_COLOR[s],
+      action: needsAction ? PERM_ACTION[s] : undefined,
+      onAction: needsAction ? () => request(key) : undefined,
+    };
+  };
+
+  const motionWord = { still: "Still", moving: "Moving", active: "Active" }[motion.level];
+
+  return (
+    <>
+      <StepHeader n={2} title="What your twin senses" sub="You live your day. The phone fills it in. Everything stays on this phone unless you ask the AI." />
+      <View style={{ gap: 14 }}>
+        <SenseRow
+          n={1}
+          title="Habit tracking"
+          body="Sleep, meals, screen time and focus, pieced together by the agent. It only asks when it isn't sure."
+          status="Always on"
+          statusColor={colors.good}
+        />
+        <SenseRow
+          n={2}
+          title="Motion sensor"
+          body="Feels whether you're still, walking or active, and counts your active minutes."
+          status={motionWord}
+          statusColor={motion.level === "still" ? colors.textFaint : colors.good}
+        >
+          <View style={styles.meterTrack}>
+            <View style={[styles.meterFill, { width: `${Math.max(3, motion.intensity * 100)}%` }]} />
+          </View>
+          <Text style={styles.meterCaption}>Shake the phone gently to see it respond</Text>
+        </SenseRow>
+        <SenseRow
+          n={3}
+          title="Step counting"
+          body="Your phone's own step counter. No watch needed."
+          {...permRow("motion")}
+        >
+          {states.motion === "granted" ? (
+            <Text style={styles.meterCaption}>{liveSteps} steps since you opened this screen</Text>
+          ) : null}
+          {states.motion === "blocked" ? (
+            <Text style={[styles.meterCaption, { color: colors.bad }]}>Physical activity was denied earlier. Open settings, allow it, then come back.</Text>
+          ) : null}
+        </SenseRow>
+        <SenseRow n={4} title="Camera" body="Scans your body and your meals. Photos of you never leave the phone." {...permRow("camera")} />
+        <SenseRow n={5} title="Location · optional" body="Recognises the gym, so a workout logs itself." {...permRow("location")} />
+      </View>
+      <Button title="Continue" onPress={onNext} />
+      <Text style={styles.footnote}>You can change any of these later in Me → Privacy.</Text>
+    </>
+  );
+}
+
+function StepScan() {
+  return (
+    <>
+      <StepHeader n={3} title="Make it yours" sub="A 20-second camera scan measures your proportions and posture, and turns you into your own twin. Prop the phone up, step back about 2.5 m, and stand against a plain wall." />
+      <Animated.View entering={FadeIn.delay(150).duration(450)} style={{ gap: 12 }}>
+        <Button title="Scan my body" onPress={() => router.replace("/scan")} />
+        <Button title="Later — take me in" variant="ghost" onPress={() => router.replace("/")} />
+      </Animated.View>
+    </>
+  );
+}
+
+const styles = StyleSheet.create({
+  masthead: { position: "absolute", left: 22, right: 22, flexDirection: "row", justifyContent: "space-between" },
+  wordmark: { fontFamily: fonts.monoMedium, fontSize: 12, letterSpacing: 3.5, color: colors.text },
+  plateNo: { fontFamily: fonts.mono, fontSize: 10, letterSpacing: 1.5, color: colors.textDim },
+  heroText: { position: "absolute", left: 22, right: 22, bottom: 0, gap: 14 },
+  headline: { fontFamily: fonts.serif, fontSize: 40, lineHeight: 42, color: colors.text, letterSpacing: -0.5 },
+  hint: { fontFamily: fonts.mono, fontSize: 10, letterSpacing: 1.6, color: colors.textDim },
+  demoLink: { fontFamily: fonts.sans, fontSize: 13.5, color: colors.textDim, textAlign: "center", textDecorationLine: "underline" },
+  input: {
+    borderBottomWidth: 1, borderColor: colors.border, color: colors.text,
+    paddingVertical: 8, fontSize: 18, fontFamily: fonts.serif,
+  },
+  choice: {
+    flex: 1, paddingVertical: 11, borderRadius: 4, borderWidth: 1, borderColor: colors.border, alignItems: "center",
+  },
+  num: { fontFamily: fonts.mono, fontSize: 11, color: colors.accent, marginTop: 6, letterSpacing: 1 },
+  senseTitle: { fontFamily: fonts.serif, fontSize: 21, color: colors.text },
+  status: { fontFamily: fonts.mono, fontSize: 10, letterSpacing: 1.2, color: colors.textDim, textTransform: "uppercase" },
+  action: { alignSelf: "flex-start", marginTop: 4, borderBottomWidth: 1, borderColor: colors.text, paddingBottom: 1 },
+  actionText: { fontFamily: fonts.sansMedium, fontSize: 13.5, color: colors.text },
+  meterTrack: { height: 2, backgroundColor: colors.border, marginTop: 6 },
+  meterFill: { height: 2, backgroundColor: colors.accent },
+  meterCaption: { fontFamily: fonts.mono, fontSize: 10, letterSpacing: 0.6, color: colors.textDim, marginTop: 2 },
+  footnote: { fontFamily: fonts.sans, fontSize: 12, color: colors.textDim, textAlign: "center" },
+});

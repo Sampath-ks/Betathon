@@ -97,7 +97,7 @@ function Organs({ sprite, scores }: { sprite: Sprite; scores: Partial<Record<Sys
 }
 
 function PixelTwinBase({
-  sprite, height = 300, aura = "#7C5CFF", bubble, bobMs = 1500, slouch = 0, waistScale = 1,
+  sprite, height = 300, aura = "#8E2F28", bubble, bobMs = 1500, slouch = 0, waistScale = 1,
   xray = false, scores = {}, onOrganPress, glow = 0.6, ghost = false,
 }: PixelTwinProps) {
   const runs = useRuns(sprite, waistScale, slouch);
@@ -153,7 +153,7 @@ function PixelTwinBase({
           {runs.map((r, i) => (
             <Rect
               key={i} x={r.x - 0.04} y={r.y - 0.04} width={r.w + 0.08} height={1.08}
-              fill={xray ? (sprite.palette[r.c] === "#0A0E1A" ? "#2E5BFF" : "#13224A") : sprite.palette[r.c]}
+              fill={xray ? (sprite.palette[r.c] === "#0A0E1A" ? "#8E2F28" : "#E6DED5") : sprite.palette[r.c]}
               opacity={xray ? 0.85 : 1}
             />
           ))}

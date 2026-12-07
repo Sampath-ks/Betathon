@@ -28,7 +28,7 @@ export function outlineSprite(s: Sprite, outlineColor = "#0A0E1A"): Sprite {
 export function defaultSprite(sex: Sex = "other"): Sprite {
   const w = SPRITE_W;
   const h = SPRITE_H;
-  const palette = ["#F1C27D", "#2B1B12", "#7C5CFF", "#273A66", "#E8EEFF", "#141824", "#FFFFFF"];
+  const palette = ["#F1C27D", "#2B1B12", "#8E2F28", "#3A3632", "#F7F3EF", "#141824", "#FFFFFF"];
   const [SKIN, HAIR, SHIRT, PANTS, SHOES, EYE] = [0, 1, 2, 3, 4, 5];
   const px = new Array<number>(w * h).fill(-1);
   const set = (x: number, y: number, c: number) => {

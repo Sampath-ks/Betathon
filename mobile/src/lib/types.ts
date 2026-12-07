@@ -10,7 +10,8 @@ export interface Profile {
   heightCm: number;
   weightKg: number;
   sex: Sex;
-  goal: Goal;
+  /** No longer asked in onboarding; kept so profiles saved earlier still load. Undefined = maintenance targets. */
+  goal?: Goal;
 }
 
 export interface Nutrients {
@@ -88,6 +89,8 @@ export interface DayLog {
   heartRate: number; // bpm, 0 = unknown
   reactionMs: number; // 0 = unknown
   places: PlaceVisit[];
+  /** Minutes the motion sensor saw the phone being carried while moving (app open). */
+  activeMin?: number;
 }
 
 export interface SystemScore {

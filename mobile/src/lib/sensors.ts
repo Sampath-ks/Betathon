@@ -6,8 +6,8 @@
  *  - Sleep: gap between the last phone use at night and the first in the morning.
  */
 import * as Location from "expo-location";
-import { Pedometer } from "expo-sensors";
-import { useEffect, useRef } from "react";
+import { Accelerometer, Pedometer } from "expo-sensors";
+import { useEffect, useRef, useState } from "react";
 import { AppState } from "react-native";
 import { clock } from "./engine";
 import { useStore } from "./store";
@@ -79,8 +79,9 @@ export async function lookupPlace(lat: number, lon: number): Promise<{ kind: Pla
 }
 
 export async function detectPlace(home: { lat: number; lon: number } | null): Promise<DetectedPlace | null> {
-  const perm = await Location.requestForegroundPermissionsAsync();
-  if (perm.status !== "granted") return null;
+  // Only check: background code must never pop a permission dialog.
+  const perm = await Location.getForegroundPermissionsAsync();
+  if (!perm.granted) return null;
   const pos = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
   const here = { lat: pos.coords.latitude, lon: pos.coords.longitude };
   if (home && distanceM(home, here) < 80) return { kind: "home", name: "Home", ...here };
@@ -118,6 +119,35 @@ export function inferSleep(lastActiveIso: string | null, now = new Date()) {
   return { bedtime: +bedtime.toFixed(2), wakeTime: +nowH.toFixed(2), hours: +gapH.toFixed(1) };
 }
 
+export type MotionLevel = "still" | "moving" | "active";
+
+/**
+ * Live motion from the accelerometer (no permission needed on Android).
+ * Measures how far the acceleration swings away from gravity, smoothed over ~1s.
+ */
+export function useMotion(enabled = true) {
+  const [level, setLevel] = useState<MotionLevel>("still");
+  const [intensity, setIntensity] = useState(0);
+  useEffect(() => {
+    if (!enabled) return;
+    let smooth = 0;
+    let last = "still" as MotionLevel;
+    Accelerometer.setUpdateInterval(100);
+    const sub = Accelerometer.addListener(({ x, y, z }) => {
+      const swing = Math.abs(Math.sqrt(x * x + y * y + z * z) - 1);
+      smooth = smooth * 0.9 + swing * 0.1;
+      const next: MotionLevel = smooth > 0.18 ? "active" : smooth > 0.05 ? "moving" : "still";
+      setIntensity(Math.min(1, smooth / 0.3));
+      if (next !== last) {
+        last = next;
+        setLevel(next);
+      }
+    });
+    return () => sub.remove();
+  }, [enabled]);
+  return { level, intensity };
+}
+
 /** Runs the auto-tracking agent while the app is open. */
 export function useAutoTracking() {
   const store = useStore();
@@ -131,8 +161,11 @@ export function useAutoTracking() {
     let cancelled = false;
     (async () => {
       try {
-        await Pedometer.requestPermissionsAsync();
         if (!(await Pedometer.isAvailableAsync())) return;
+        // Ask once if never asked; never nag after a denial (the Me / onboarding screens handle that).
+        const perm = await Pedometer.getPermissionsAsync();
+        const granted = perm.granted || (perm.status === "undetermined" && (await Pedometer.requestPermissionsAsync()).granted);
+        if (!granted || cancelled) return;
         try {
           const r = await Pedometer.getStepCountAsync(startOfToday(), new Date());
           if (!cancelled) storeRef.current.updateToday((d) => ({ steps: Math.max(d.steps, r.steps) }));
@@ -152,6 +185,23 @@ export function useAutoTracking() {
       cancelled = true;
       sub?.remove();
     };
+  }, [store.loaded, store.state.demo, store.state.settings.sources.steps]);
+
+  // Motion sensor: every 60 seconds of real movement adds one active minute.
+  useEffect(() => {
+    if (!store.loaded || store.state.demo || !store.state.settings.sources.steps) return;
+    let smooth = 0;
+    let movingTicks = 0;
+    Accelerometer.setUpdateInterval(200);
+    const sub = Accelerometer.addListener(({ x, y, z }) => {
+      smooth = smooth * 0.9 + Math.abs(Math.sqrt(x * x + y * y + z * z) - 1) * 0.1;
+      if (smooth > 0.05) movingTicks++;
+      if (movingTicks >= 300) {
+        movingTicks = 0;
+        storeRef.current.updateToday((d) => ({ activeMin: (d.activeMin ?? 0) + 1 }));
+      }
+    });
+    return () => sub.remove();
   }, [store.loaded, store.state.demo, store.state.settings.sources.steps]);
 
   // Foreground checks: sleep inference + place detection

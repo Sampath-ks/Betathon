@@ -275,6 +275,81 @@ app.post(
   }),
 );
 
+const EXERCISE_INSIGHT_SCHEMA = obj({
+  headline: str,
+  benefits: { type: "array", items: str },
+  impact: str,
+  muscles: { type: "array", items: str },
+  tip: str,
+});
+
+const ACTIVITY_INSIGHT_SCHEMA = obj({
+  headline: str,
+  summary: str,
+  benefits: { type: "array", items: str },
+  today: str,
+  week: str,
+  tip: str,
+});
+
+const COACH =
+  "You are the movement coach inside BodyVerse, a body-twin wellness app. The phone's motion sensors " +
+  "detected the exercise automatically. Be warm, specific and brief; cite the user's real numbers. " +
+  "Explain what the movement does for the body in plain words (muscles, joints, posture, heart, blood sugar, " +
+  "mood) and how it moves their twin's systems (Muscles, Heart, Energy, Metabolism, Mind, Recovery). " +
+  "Wellness guidance only, never medical diagnosis. Do not invent numbers that are not given.";
+
+app.post(
+  "/api/exercise-insight",
+  handler(async (req) => {
+    const data = JSON.stringify(req.body ?? {});
+    const text = await ask({
+      system:
+        COACH +
+        " For one exercise bout, write: `headline` (max 12 words, celebrates what they did), `benefits` (2-3 short " +
+        "sentences, each one concrete benefit of this exercise), `impact` (one sentence on how this bout affects " +
+        "their body right now and their twin), `muscles` (2-4 muscle names worked), `tip` (one short form tip based " +
+        "on their flagged reps, or a progression idea if the form was clean).",
+      text: `Exercise bout: ${data}`,
+      schema: EXERCISE_INSIGHT_SCHEMA,
+    });
+    return JSON.parse(text);
+  }),
+);
+
+app.post(
+  "/api/activity-insight",
+  handler(async (req) => {
+    const data = JSON.stringify(req.body ?? {});
+    const text = await ask({
+      system:
+        COACH +
+        " For a whole tracking session (possibly several exercises), write: `headline` (max 12 words), `summary` " +
+        "(2-3 sentences on what this session did for their body as a whole), `benefits` (3 short sentences, the " +
+        "combined benefits), `today` (one sentence recapping today's total movement, including earlier sessions), " +
+        "`week` (one sentence on the trend across the last 7 days, day by day where it helps), `tip` (one concrete " +
+        "suggestion for next time, such as a missing muscle group or a better day to train).",
+      text: `Tracking session and history: ${data}`,
+      schema: ACTIVITY_INSIGHT_SCHEMA,
+    });
+    return JSON.parse(text);
+  }),
+);
+
+// Dev aid: the app posts raw motion recordings here so rep detection can be tuned offline.
+app.post(
+  "/api/debug-motion",
+  handler(async (req) => {
+    const { mkdir, writeFile } = await import("node:fs/promises");
+    const dir = new URL("../debug/", import.meta.url);
+    await mkdir(dir, { recursive: true });
+    const name = `motion-${new Date().toISOString().replace(/[:.]/g, "-")}.json`;
+    await writeFile(new URL(name, dir), JSON.stringify(req.body ?? {}));
+    console.log(`[debug-motion] saved ${name} (${req.body?.samples?.length ?? 0} samples)`);
+    return { ok: true };
+  }),
+);
+
 app.listen(PORT, "0.0.0.0", () => {
   console.log(`BodyVerse AI server on http://0.0.0.0:${PORT}`);
   console.log(`  photo scanning: ${gemini ? GEMINI_MODEL : "OFF (set GEMINI_API_KEY in .env)"}`);

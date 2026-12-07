@@ -7,6 +7,7 @@ import { StatusBar } from "expo-status-bar";
 import { View } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { SafeAreaProvider } from "react-native-safe-area-context";
+import { ActivityProvider } from "@/lib/activity-store";
 import { StoreProvider } from "@/lib/store";
 import { colors } from "@/lib/theme";
 
@@ -28,6 +29,7 @@ export default function RootLayout() {
     <GestureHandlerRootView style={{ flex: 1, backgroundColor: colors.bg }}>
       <SafeAreaProvider>
         <StoreProvider>
+          <ActivityProvider>
           <StatusBar style="dark" />
           <Stack
             screenOptions={{
@@ -44,7 +46,11 @@ export default function RootLayout() {
             <Stack.Screen name="chat" options={{ animation: "slide_from_right" }} />
             <Stack.Screen name="me" options={{ animation: "slide_from_right" }} />
             <Stack.Screen name="story" options={{ animation: "slide_from_right" }} />
+            <Stack.Screen name="activity" options={{ animation: "slide_from_right" }} />
+            <Stack.Screen name="track" options={{ presentation: "fullScreenModal", animation: "slide_from_bottom", gestureEnabled: false }} />
+            <Stack.Screen name="track-summary" options={{ animation: "slide_from_right", gestureEnabled: false }} />
           </Stack>
+          </ActivityProvider>
         </StoreProvider>
       </SafeAreaProvider>
     </GestureHandlerRootView>

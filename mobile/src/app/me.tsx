@@ -59,6 +59,12 @@ export default function MeScreen() {
           onPress={() => router.push("/scan")}
           right={latest ? <Text style={{ fontFamily: fonts.serif, fontSize: 22, color: scoreColor(latest.metrics.postureScore) }}>{latest.metrics.postureScore}</Text> : undefined}
         />
+        <ListRow
+          icon="workout"
+          title="Activity"
+          detail="Just move: exercises are recognised and the AI coach explains each one"
+          onPress={() => router.push("/move")}
+        />
         <ListRow icon="clock" title="Weekly story" onPress={() => router.push("/story")} />
       </View>
 

@@ -5,7 +5,7 @@ import { useAutoTracking } from "@/lib/sensors";
 import { useStore } from "@/lib/store";
 import { colors, fonts } from "@/lib/theme";
 
-type IconName = "twin" | "day" | "food" | "future";
+type IconName = "twin" | "day" | "food" | "future" | "move";
 
 /** Thin 1.4px line icons drawn to match the hairlines used across the app. */
 function TabIcon({ name, color }: { name: IconName; color: string }) {
@@ -29,6 +29,12 @@ function TabIcon({ name, color }: { name: IconName; color: string }) {
           <Path d="M4 12 H20 A8 8 0 0 1 4 12 Z" {...s} />
           <Line x1={9} y1={4} x2={9} y2={9} {...s} />
           <Line x1={12.5} y1={3} x2={12.5} y2={9} {...s} />
+        </>
+      ) : null}
+      {name === "move" ? (
+        <>
+          <Line x1={8} y1={12} x2={16} y2={12} {...s} />
+          <Path d="M5 8 V16 M8 6.5 V17.5 M16 6.5 V17.5 M19 8 V16" {...s} />
         </>
       ) : null}
       {name === "future" ? (
@@ -71,6 +77,7 @@ export default function TabLayout() {
       <Tabs.Screen name="index" options={{ title: "Body", tabBarIcon: icon("twin") }} />
       <Tabs.Screen name="day" options={{ title: "Day", tabBarIcon: icon("day") }} />
       <Tabs.Screen name="food" options={{ title: "Food", tabBarIcon: icon("food") }} />
+      <Tabs.Screen name="move" options={{ title: "Move", tabBarIcon: icon("move") }} />
       <Tabs.Screen name="future" options={{ title: "Future", tabBarIcon: icon("future") }} />
     </Tabs>
   );

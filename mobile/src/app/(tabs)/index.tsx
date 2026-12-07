@@ -103,6 +103,7 @@ export default function BodyScreen() {
           <H1>{profile.name}</H1>
         </View>
         <Row gap={10}>
+          <IconButton name="workout" label="Workout tracking" onPress={() => router.push("/activity")} />
           <IconButton name="chat" label="Talk to your body" onPress={() => router.push("/chat")} />
           <IconButton name="settings" label="Settings" onPress={() => router.push("/me")} />
         </Row>

@@ -61,6 +61,12 @@ export default function MeScreen() {
         />
         <ListRow icon="spin" title="Body in 360°" onPress={() => router.push("/spin")} />
         <ListRow icon="plan" title="Your plan" onPress={() => router.push("/plan")} />
+        <ListRow
+          icon="workout"
+          title="Activity"
+          detail="Just move: exercises are recognised and the AI coach explains each one"
+          onPress={() => router.push("/activity")}
+        />
         <ListRow icon="clock" title="Weekly story" onPress={() => router.push("/story")} />
       </View>
 

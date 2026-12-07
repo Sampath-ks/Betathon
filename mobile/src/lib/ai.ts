@@ -1,5 +1,7 @@
 import Constants from "expo-constants";
 import { ImageManipulator, SaveFormat } from "expo-image-manipulator";
+import { boutPayload, offlineActivityInsight, offlineExerciseInsight, sessionPayload } from "./exercise/insights";
+import type { ActivityInsight, ExerciseInsight, WorkoutSession } from "./exercise/types";
 import { buildMeal } from "./nutrition";
 import type { AppUsage, ConditionKey, DayLog, FaceScan, FoodItem, Glycemic, LabValue, Meal, SystemKey, Systems } from "./types";
 
@@ -144,4 +146,26 @@ export interface MedicalResult {
 /** Reads a photographed report or prescription into structured conditions and lab values. */
 export function readMedicalDoc(serverUrl: string, base64: string): Promise<MedicalResult> {
   return post<MedicalResult>(serverUrl, "/api/medical", { image: base64 }, 90000);
+}
+
+/** The coach's notes on one exercise bout; built-in notes if the AI server can't be reached. */
+export async function exerciseInsight(serverUrl: string, bout: WorkoutSession, profile?: { age?: number; weightKg?: number; goal?: string }): Promise<ExerciseInsight> {
+  try {
+    const r = await post<Omit<ExerciseInsight, "source">>(serverUrl, "/api/exercise-insight", boutPayload(bout, profile), 30000);
+    if (!r.headline) throw new Error("Empty insight");
+    return { ...r, source: "ai" };
+  } catch {
+    return offlineExerciseInsight(bout);
+  }
+}
+
+/** The coach's notes on a whole tracking session, with today and the week. */
+export async function activityInsight(serverUrl: string, bouts: WorkoutSession[], history: WorkoutSession[]): Promise<ActivityInsight> {
+  try {
+    const r = await post<Omit<ActivityInsight, "source" | "date">>(serverUrl, "/api/activity-insight", sessionPayload(bouts, history), 40000);
+    if (!r.headline) throw new Error("Empty insight");
+    return { ...r, source: "ai", date: new Date().toISOString() };
+  } catch {
+    return offlineActivityInsight(bouts, history);
+  }
 }

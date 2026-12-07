@@ -1,6 +1,6 @@
 import * as Haptics from "expo-haptics";
 import * as Location from "expo-location";
-import { useFocusEffect } from "expo-router";
+import { router, useFocusEffect } from "expo-router";
 import { ChevronLeft, LocateFixed, Trash2 } from "lucide-react-native";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { Alert, Pressable, StyleSheet, Switch, Text, View, useWindowDimensions } from "react-native";
@@ -9,7 +9,7 @@ import { Metric, RoundControl, Splits, TYPE_ICON, TypeSelector, fmtDuration, fmt
 import { MoveSummary } from "@/components/MoveSummary";
 import type { SummaryData } from "@/components/MoveSummary";
 import { RouteMap } from "@/components/RouteMap";
-import { Body, Button, H1, Hairline, Label, Row, Screen } from "@/components/ui";
+import { Body, Button, H1, Hairline, Label, ListRow, Row, Screen } from "@/components/ui";
 import { useStore } from "@/lib/store";
 import { colors, fonts } from "@/lib/theme";
 import {
@@ -325,6 +325,8 @@ export default function MoveScreen() {
       <View style={{ alignItems: "center", paddingVertical: 4 }}>
         <RoundControl kind="start" label={`Start ${ACTIVITY_LABEL[type].toLowerCase()}`} onPress={start} size={84} />
       </View>
+
+      <ListRow icon="workout" title="Workout tracking" detail="Curls and arm raises counted from motion, with an AI coach" onPress={() => router.push("/activity")} />
 
       <View>
         <Label>Your activities</Label>

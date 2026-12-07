@@ -1,24 +1,40 @@
-import { Platform } from "react-native";
-
+/**
+ * BodyVerse visual language: an anatomy atlas, not a neon dashboard.
+ * Warm paper, soft ink, one oxblood accent taken from the muscle plate.
+ * The background matches the body illustrations exactly, so the figure
+ * sits on the page with no visible edge.
+ */
 export const colors = {
-  bg: "#070A14",
-  bgSoft: "#0D1222",
-  card: "#121A2E",
-  cardHi: "#18223B",
-  border: "#22304F",
-  text: "#E8EEFF",
-  textDim: "#8E9BC0",
-  textFaint: "#56627F",
-  accent: "#7C5CFF",
-  accent2: "#2EE6D6",
-  good: "#3BE38A",
-  warn: "#FFC145",
-  bad: "#FF5C7A",
-  blue: "#4DA3FF",
-  pink: "#FF7AD9",
+  bg: "#F2ECE7", // paper — identical to the body plates' background
+  bgSoft: "#ECE5DE", // slightly deeper paper for inputs
+  card: "#F7F3EF", // raised sheet
+  cardHi: "#E6DED5", // pressed / soft button
+  border: "#D9CFC4", // hairline
+  text: "#1C1B19", // soft ink
+  textDim: "#6F685F", // warm grey
+  textFaint: "#A39A8F",
+  accent: "#8E2F28", // oxblood
+  accent2: "#5B6B5A", // deep sage, secondary
+  good: "#5F7A5C", // sage
+  warn: "#B0822F", // ochre
+  bad: "#9C3A2E", // brick
+  blue: "#4F6478", // slate
+  pink: "#A0566B", // dusty rose
+  onAccent: "#F7F3EF",
 };
 
-export const mono = Platform.select({ ios: "Menlo", android: "monospace", default: "monospace" });
+/** Font families, loaded in the root layout. */
+export const fonts = {
+  serif: "InstrumentSerif_400Regular",
+  serifItalic: "InstrumentSerif_400Regular_Italic",
+  sans: "InstrumentSans_400Regular",
+  sansMedium: "InstrumentSans_500Medium",
+  sansBold: "InstrumentSans_600SemiBold",
+  mono: "JetBrainsMono_400Regular",
+  monoMedium: "JetBrainsMono_500Medium",
+};
+
+export const mono = fonts.mono;
 
 export function scoreColor(score: number): string {
   if (score >= 70) return colors.good;
@@ -35,10 +51,10 @@ export function scoreLabel(score: number): string {
 }
 
 export const SYSTEM_META = {
-  mind: { label: "Mind", emoji: "🧠", color: "#B28CFF" },
-  heart: { label: "Heart", emoji: "❤️", color: "#FF5C7A" },
-  energy: { label: "Energy", emoji: "⚡", color: "#FFC145" },
-  metabolism: { label: "Metabolism", emoji: "🔥", color: "#FF8A4C" },
-  muscles: { label: "Muscles", emoji: "💪", color: "#4DA3FF" },
-  recovery: { label: "Recovery", emoji: "😴", color: "#2EE6D6" },
+  mind: { label: "Mind", emoji: "🧠", color: "#6E5A7E" },
+  heart: { label: "Heart", emoji: "❤️", color: "#8E2F28" },
+  energy: { label: "Energy", emoji: "⚡", color: "#B0822F" },
+  metabolism: { label: "Metabolism", emoji: "🔥", color: "#A65A32" },
+  muscles: { label: "Muscles", emoji: "💪", color: "#4F6478" },
+  recovery: { label: "Recovery", emoji: "😴", color: "#5F7A5C" },
 } as const;

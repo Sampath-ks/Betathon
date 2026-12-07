@@ -90,7 +90,7 @@ function Organs({ sprite, scores }: { sprite: Sprite; scores: Partial<Record<Sys
   return (
     <>
       {rects.map((r, i) => (
-        <Rect key={i} x={r.x} y={r.y} width={1.02} height={1.02} fill={r.color} />
+        <Rect key={i} x={r.x - 0.04} y={r.y - 0.04} width={1.08} height={1.08} fill={r.color} />
       ))}
     </>
   );
@@ -152,7 +152,7 @@ function PixelTwinBase({
         <Svg width={width} height={height} viewBox={`${-pad} 0 ${vbW} ${sprite.h}`}>
           {runs.map((r, i) => (
             <Rect
-              key={i} x={r.x} y={r.y} width={r.w + 0.02} height={1.02}
+              key={i} x={r.x - 0.04} y={r.y - 0.04} width={r.w + 0.08} height={1.08}
               fill={xray ? (sprite.palette[r.c] === "#0A0E1A" ? "#2E5BFF" : "#13224A") : sprite.palette[r.c]}
               opacity={xray ? 0.85 : 1}
             />

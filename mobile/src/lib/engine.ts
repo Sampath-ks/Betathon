@@ -391,8 +391,12 @@ export function projectFuture(
   const waistScale = clamp(1 + (weightDeltaKg / profile.weightKg) * 2.4, 0.82, 1.3);
   const slouch = clamp(((inp.screen - 3) * 0.14 - inp.workouts * 0.05 + (70 - systems.muscles) / 120) * progress + 0.1, 0, 1);
   const age = bodyAgeFromScore(score, profile.age) + (days >= 365 ? 1 : 0);
+  const nowScore = twinScore(current);
   const headline =
-    score >= 75 ? "Stronger, lighter, sharper" : score >= 62 ? "Holding steady, room to grow" : "Heading for burnout";
+    score < 50 ? "Heading for burnout"
+    : score >= nowScore + 3 ? "Stronger, lighter, sharper"
+    : score <= nowScore - 3 ? "Slipping backwards. These habits cost you"
+    : "Holding steady";
   return { systems, score, bodyAge: age, weightDeltaKg: Math.round(weightDeltaKg * 10) / 10, waistScale, slouch, headline };
 }
 

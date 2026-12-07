@@ -25,6 +25,8 @@ export interface AppState {
   brain: BrainScores;
   health: HealthProfile | null;
   faces: FaceScan[];
+  /** The user's own times for coach slots (clock hours), shared with the AI. */
+  schedule: Record<string, number>;
 }
 
 const initialState = (): AppState => ({
@@ -45,6 +47,7 @@ const initialState = (): AppState => ({
   brain: {},
   health: null,
   faces: [],
+  schedule: {},
 });
 
 interface Store {
@@ -66,6 +69,7 @@ interface Store {
   recordGame: (game: string, score: number) => void;
   setHealth: (h: HealthProfile | null) => void;
   addFace: (f: FaceScan) => void;
+  setSlotTime: (slot: string, hour: number | null) => void;
   loadDemo: () => void;
   /** Leave demo mode: drop the fake history and start tracking the real user. */
   exitDemo: () => void;
@@ -125,6 +129,13 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       setSpin: (spin: SpinCapture | null) => setState((s) => ({ ...s, spin })),
       addJournal: (e: JournalEntry) => setState((s) => ({ ...s, journal: [...(s.journal ?? []), e].slice(-200) })),
       setHealth: (health: HealthProfile | null) => setState((s) => ({ ...s, health })),
+      setSlotTime: (slot: string, hour: number | null) =>
+        setState((s) => {
+          const schedule = { ...(s.schedule ?? {}) };
+          if (hour == null) delete schedule[slot];
+          else schedule[slot] = hour;
+          return { ...s, schedule };
+        }),
       addFace: (f: FaceScan) => setState((s) => ({ ...s, faces: [...(s.faces ?? []), f].slice(-30) })),
       recordGame: (game: string, score: number) =>
         setState((s) => {

@@ -96,6 +96,7 @@ export default function ChatScreen() {
       screenMin: today.screenMin, lateScreenMin: today.lateScreenMin, pulse: today.heartRate || undefined,
       calories: Math.round(n.calories), protein: Math.round(n.protein), sugar: Math.round(n.sugar), water: today.water,
       meals: today.meals.map((m) => m.name),
+      userTimes: state.schedule,
     };
     let reply: string;
     try {

@@ -3,9 +3,11 @@ import { useMemo, useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import { Icon, type IconKey } from "@/components/Icon";
 import { AnatomyReveal } from "@/components/AnatomyReveal";
+import { ModelSection, TodayBriefSection, WorkoutsSection } from "@/components/FutureSections";
 import { Body, H1, Label, Row, Screen } from "@/components/ui";
 import { currentPath, projectFuture, twinMood, twinScore } from "@/lib/engine";
 import type { FutureInputs } from "@/lib/engine";
+import { modelRows } from "@/lib/model";
 import { useStore } from "@/lib/store";
 import { colors, fonts, scoreColor } from "@/lib/theme";
 
@@ -39,7 +41,7 @@ function Figure({ title, score, children }: { title: string; score: number; chil
 
 export default function FutureScreen() {
   const store = useStore();
-  const { state, systems, history, today } = store;
+  const { state, systems, history, today, latestScan } = store;
   const profile = state.profile!;
   const path = useMemo(() => currentPath(history), [history]);
   const [inputs, setInputs] = useState<FutureInputs>(path);
@@ -51,6 +53,11 @@ export default function FutureScreen() {
   const nowScore = twinScore(systems);
   const futureAura = future.score >= 72 ? colors.good : future.score >= 55 ? colors.warn : colors.bad;
   const horizon = HORIZONS.find((h) => h.days === days)?.label ?? "";
+  // Every scan feeds the forecast: body (waist, posture), face (tiredness, skin), health records.
+  const rows = modelRows({
+    profile, scan: latestScan, face: state.faces?.at(-1) ?? null, health: state.health,
+    path, inputs, days, weightDeltaKg: future.weightDeltaKg,
+  });
   const onBetter = (Object.keys(BETTER) as (keyof FutureInputs)[]).every((k) => inputs[k] === BETTER[k]);
 
   return (
@@ -128,8 +135,15 @@ export default function FutureScreen() {
             />
           </View>
         ))}
-        <Text style={{ fontFamily: fonts.sans, fontSize: 11, color: colors.textFaint }}>A wellness estimate, not a medical forecast.</Text>
       </View>
+
+      <ModelSection rows={rows} horizon={horizon} missing={{ body: !latestScan, face: !state.faces?.length }} />
+
+      <TodayBriefSection />
+
+      <WorkoutsSection />
+
+      <Text style={{ fontFamily: fonts.sans, fontSize: 11, color: colors.textFaint }}>A wellness estimate, not a medical forecast.</Text>
     </Screen>
   );
 }

@@ -493,6 +493,48 @@ app.post(
   }),
 );
 
+const TODAY_PLAN_SCHEMA = obj({
+  status: enumOf(["on_track", "slipping", "off_track"]),
+  headline: str,
+  why: str,
+  actions: {
+    type: "array",
+    items: obj({ slot: str, time: { type: "number" }, kind: enumOf(["eat", "move", "sleep", "mind", "skin"]), title: str, detail: str }),
+  },
+  foods: { type: "array", items: obj({ name: str, why: str }) },
+  products: { type: "array", items: obj({ id: str, why: str }) },
+  encouragement: str,
+});
+
+// The Future page's daily brief: every scan, habit and workout in, one honest plan for the rest of today out.
+app.post(
+  "/api/today-plan",
+  handler(async (req) => {
+    const data = JSON.stringify(req.body ?? {});
+    const text = await ask({
+      system:
+        "You are the daily coach inside BodyVerse, a body-twin wellness app. You get everything the app knows: profile, " +
+        "today and yesterday, the body scan (shape, posture, waist), the face scan (skin, tiredness), medical conditions, " +
+        "workouts this week (GPS walks/runs and arm sessions), habit problems, the user's own preferred times, and product " +
+        "candidates. Judge honestly whether today is on_track, slipping or off_track and say why in one sentence with their " +
+        "real numbers. Then plan the REST of today (only times after nowHour, before bedtime): 3-6 actions. Each action has " +
+        "a slot (breakfast, lunch, snack, dinner, walk, walk2, workout, breathe, caffeine, screens, bed, skin), a clock-hour " +
+        "time (decimal, e.g. 19.5), a kind, a short title and a one-sentence detail. RESPECT userTimes: when a slot has a " +
+        "user time, use exactly that time. Suggest 2-4 specific foods (Indian staples welcome) that fix today's gaps, " +
+        "respecting conditions and allergies (diabetes: low-GI, no sweets). Pick 0-3 products ONLY by id from productCandidates " +
+        "when they genuinely help today. Never prescribe medicine. encouragement is one warm, specific line. Be brief.",
+      text: `Everything about today: ${data}`,
+      schema: TODAY_PLAN_SCHEMA,
+      maxTokens: 2500,
+    });
+    const plan = JSON.parse(text);
+    const ids = new Set(((req.body?.productCandidates ?? []) as { id: string }[]).map((p) => p.id));
+    plan.products = (plan.products ?? []).filter((p: { id: string }) => ids.has(p.id)).slice(0, 3);
+    plan.actions = (plan.actions ?? []).slice(0, 6);
+    return plan;
+  }),
+);
+
 app.listen(PORT, "0.0.0.0", () => {
   console.log(`BodyVerse AI server on http://0.0.0.0:${PORT}`);
   console.log(`  photo scanning: ${gemini ? GEMINI_MODEL : "OFF (set GEMINI_API_KEY in .env)"}`);

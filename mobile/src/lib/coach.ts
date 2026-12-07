@@ -13,7 +13,33 @@ export interface CoachItem {
   title: string;
   detail: string;
   kind: "eat" | "move" | "sleep" | "mind";
+  /** Stable name for this kind of item, so the user can move it to their own time. */
+  slot?: string;
+  /** True when the time is the user's choice, not the suggestion. */
+  custom?: boolean;
 }
+
+/** User-chosen clock hours by slot (e.g. { workout: 19, bed: 23.5 }). */
+export type Schedule = Record<string, number>;
+
+export const SLOT_LABEL: Record<string, string> = {
+  breakfast: "Breakfast", lunch: "Lunch", snack: "Snack", dinner: "Dinner", walk: "Walk", walk2: "Second walk",
+  workout: "Workout", breathe: "Breathing break", caffeine: "Last tea or coffee", screens: "Screens off", bed: "Bedtime",
+};
+
+function slotOf(title: string, seen: Set<string>): string | undefined {
+  const t = title.toLowerCase();
+  const base = t.startsWith("walk") ? "walk" : t.startsWith("workout") || t.startsWith("stretch") ? "workout"
+    : t.startsWith("breathe") ? "breathe" : t.startsWith("last tea") ? "caffeine" : t.startsWith("screens") ? "screens"
+    : t.startsWith("bed") ? "bed" : ["breakfast", "lunch", "snack", "dinner"].find((m) => t.startsWith(m));
+  if (!base) return undefined;
+  const slot = base === "walk" && seen.has("walk") ? "walk2" : base;
+  seen.add(slot);
+  return slot;
+}
+
+/** Clock hour to the coach's timeline (after-midnight times sit past 24). */
+const toLine = (h: number) => (h < 5 ? h + 24 : h);
 
 export interface Coach {
   greeting: string;
@@ -34,7 +60,7 @@ export function fmtH(h: number) {
   return `${hh % 12 === 0 ? 12 : hh % 12}:${String(mm === 60 ? 0 : mm).padStart(2, "0")} ${ap}`;
 }
 
-export function buildCoach(profile: Profile, day: DayLog, systems: Systems | null, plan: Plan, now = new Date()): Coach {
+export function buildCoach(profile: Profile, day: DayLog, systems: Systems | null, plan: Plan, now = new Date(), schedule: Schedule = {}): Coach {
   const t = clockH(now);
   const bed = profile.bedtime ?? 23;
   const bedAbs = bed < 12 ? bed + 24 : bed; // 0.5 -> 24.5
@@ -112,9 +138,9 @@ export function buildCoach(profile: Profile, day: DayLog, systems: Systems | nul
 
   // ---- Sleep: the wind-down.
   const short = day.sleepHours > 0 && day.sleepHours < 7;
-  const target = short ? bedAbs - 0.5 : bedAbs;
-  const screensOff = target - 1;
-  const caffeineCutoff = target - 8;
+  const target = schedule.bed != null ? toLine(schedule.bed) : short ? bedAbs - 0.5 : bedAbs;
+  const screensOff = schedule.screens != null ? toLine(schedule.screens) : target - 1;
+  const caffeineCutoff = schedule.caffeine != null ? toLine(schedule.caffeine) : target - 8;
   if (awakeLeft > 0) {
     if (t < caffeineCutoff) items.push({ time: caffeineCutoff, icon: "sugar", title: "Last tea or coffee", detail: "Caffeine after this keeps you up.", kind: "sleep" });
     items.push({ time: screensOff, icon: "phone", title: "Screens off", detail: "Phone away: the agent counts screen time after this as lost sleep.", kind: "sleep" });
@@ -127,8 +153,18 @@ export function buildCoach(profile: Profile, day: DayLog, systems: Systems | nul
     });
   }
 
+  // The user's own times win over the suggestions.
+  const seen = new Set<string>();
+  for (const it of items) {
+    it.slot = slotOf(it.title, seen);
+    const mine = it.slot ? schedule[it.slot] : undefined;
+    if (mine != null) {
+      it.time = toLine(mine);
+      it.custom = true;
+    }
+  }
   items.sort((a, b) => a.time - b.time);
-  const upcoming = items.filter((i) => i.time >= t - 0.25);
+  const upcoming = items.filter((i) => i.time >= t - 0.25 || i.custom);
 
   const greeting = t < 12 ? "Good morning" : t < 17 ? "Good afternoon" : "Good evening";
   const headline =

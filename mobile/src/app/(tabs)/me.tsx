@@ -129,6 +129,9 @@ export default function MeScreen() {
       <Card>
         <Body dim>Load a two-week story: a rough exam week, then a reset week. Great for presenting.</Body>
         <Button title={state.demo ? "Reload demo story" : "▶ Load demo story"} onPress={() => { store.loadDemo(); router.replace("/"); }} />
+        {state.demo ? (
+          <Button title="Exit demo, use my real data" variant="ghost" onPress={() => { store.exitDemo(); router.replace("/"); }} />
+        ) : null}
         <Button
           title="Reset everything"
           variant="danger"

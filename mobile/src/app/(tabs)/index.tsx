@@ -64,6 +64,13 @@ export default function TwinScreen() {
         </Row>
       </Row>
 
+      {state.demo ? (
+        <Card style={{ borderColor: colors.warn }}>
+          <Body>🎬 You're looking at a made-up demo person (2 weeks of sample data). Nothing here is yours.</Body>
+          <Button title="Use my real data" onPress={() => { store.exitDemo(); router.replace("/"); }} />
+        </Card>
+      ) : null}
+
       {state.questions.map((q) => (
         <QuestionCard key={q.id} q={q} onYes={() => store.answerQuestion(q, true)} onNo={() => store.answerQuestion(q, false)} />
       ))}

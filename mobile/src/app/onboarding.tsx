@@ -3,6 +3,7 @@ import * as Location from "expo-location";
 import { router } from "expo-router";
 import { Pedometer } from "expo-sensors";
 import { useState } from "react";
+import { isDemoProfile } from "@/lib/demo";
 import { Pressable, Text, TextInput, View } from "react-native";
 import { PixelTwin } from "@/components/PixelTwin";
 import { Body, Button, Card, H1, H2, Label, Row, Screen } from "@/components/ui";
@@ -18,7 +19,7 @@ const GOALS: { key: Goal; emoji: string; label: string }[] = [
   { key: "better_sleep", emoji: "😴", label: "Sleep better" },
 ];
 
-function Field({ label, value, onChange, numeric }: { label: string; value: string; onChange: (v: string) => void; numeric?: boolean }) {
+function Field({ label, value, onChange, numeric, placeholder }: { label: string; value: string; onChange: (v: string) => void; numeric?: boolean; placeholder?: string }) {
   return (
     <View style={{ gap: 6, flex: 1 }}>
       <Label>{label}</Label>
@@ -26,6 +27,7 @@ function Field({ label, value, onChange, numeric }: { label: string; value: stri
         value={value}
         onChangeText={onChange}
         keyboardType={numeric ? "numeric" : "default"}
+        placeholder={placeholder}
         placeholderTextColor={colors.textFaint}
         style={{ backgroundColor: colors.bgSoft, borderRadius: 12, borderWidth: 1, borderColor: colors.border, color: colors.text, padding: 12, fontSize: 16 }}
       />
@@ -49,15 +51,17 @@ function Choice({ selected, onPress, children }: { selected: boolean; onPress: (
 
 export default function Onboarding() {
   const { state, setProfile, loadDemo } = useStore();
-  const p = state.profile;
+  // Never pre-fill the form with the demo person's details.
+  const p = isDemoProfile(state.profile) ? null : state.profile;
   const [step, setStep] = useState(p ? 1 : 0);
   const [name, setName] = useState(p?.name ?? "");
-  const [age, setAge] = useState(String(p?.age ?? 21));
-  const [height, setHeight] = useState(String(p?.heightCm ?? 170));
-  const [weight, setWeight] = useState(String(p?.weightKg ?? 68));
+  const [age, setAge] = useState(p ? String(p.age) : "");
+  const [height, setHeight] = useState(p ? String(p.heightCm) : "");
+  const [weight, setWeight] = useState(p ? String(p.weightKg) : "");
   const [sex, setSex] = useState<Sex>(p?.sex ?? "male");
   const [goal, setGoal] = useState<Goal>(p?.goal ?? "more_energy");
   const [camPerm, requestCam] = useCameraPermissions();
+  const profileReady = name.trim().length > 0 && Number(age) > 0 && Number(height) > 0 && Number(weight) > 0;
   const [locGranted, setLocGranted] = useState(false);
   const [stepsGranted, setStepsGranted] = useState(false);
 
@@ -103,11 +107,11 @@ export default function Onboarding() {
         <H1>About you</H1>
         <Body dim>Your twin uses this to calibrate calories, protein and body age.</Body>
         <Card>
-          <Field label="Name" value={name} onChange={setName} />
+          <Field label="Name" value={name} onChange={setName} placeholder="Your name" />
           <Row gap={10}>
-            <Field label="Age" value={age} onChange={setAge} numeric />
-            <Field label="Height (cm)" value={height} onChange={setHeight} numeric />
-            <Field label="Weight (kg)" value={weight} onChange={setWeight} numeric />
+            <Field label="Age" value={age} onChange={setAge} numeric placeholder="e.g. 20" />
+            <Field label="Height (cm)" value={height} onChange={setHeight} numeric placeholder="e.g. 170" />
+            <Field label="Weight (kg)" value={weight} onChange={setWeight} numeric placeholder="e.g. 65" />
           </Row>
           <Label>Sex (for nutrition targets)</Label>
           <Row>
@@ -132,7 +136,11 @@ export default function Onboarding() {
             </Pressable>
           ))}
         </View>
-        <Button title="Next" onPress={() => { save(); setStep(2); }} />
+        <Button
+          title={profileReady ? "Next" : "Fill in name, age, height and weight"}
+          disabled={!profileReady}
+          onPress={() => { save(); setStep(2); }}
+        />
       </Screen>
     );
   }

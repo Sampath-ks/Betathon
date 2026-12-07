@@ -2,7 +2,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { defaultServerUrl } from "./ai";
-import { DEMO_PROFILE, dateKey, demoHistory, emptyDay } from "./demo";
+import { DEMO_PROFILE, dateKey, demoHistory, emptyDay, isDemoProfile } from "./demo";
 import { computeSystems } from "./engine";
 import type {
   BodyScan, DayLog, Experiment, Meal, PendingQuestion, Profile, Settings, Systems,
@@ -52,6 +52,8 @@ interface Store {
   removeMeal: (id: string) => void;
   addScan: (scan: BodyScan) => void;
   loadDemo: () => void;
+  /** Leave demo mode: drop the fake history and start tracking the real user. */
+  exitDemo: () => void;
   resetAll: () => void;
   setSettings: (patch: Partial<Settings>) => void;
   addQuestion: (q: PendingQuestion) => void;
@@ -111,6 +113,16 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           for (const d of demoHistory()) days[d.date] = d;
           return { ...s, demo: true, profile: s.profile ?? DEMO_PROFILE, days, questions: [] };
         }),
+      exitDemo: () =>
+        setState((s) => ({
+          ...s,
+          demo: false,
+          days: {},
+          questions: [],
+          experiment: null,
+          // The demo character isn't you: send fresh users back through onboarding.
+          profile: isDemoProfile(s.profile) ? null : s.profile,
+        })),
       resetAll: () => {
         AsyncStorage.removeItem(STORAGE_KEY).catch(() => undefined);
         setState(initialState());

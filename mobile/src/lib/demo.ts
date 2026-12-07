@@ -10,6 +10,11 @@ export const DEMO_PROFILE: Profile = {
   goal: "more_energy",
 };
 
+/** True when the profile is still the made-up demo person. */
+export function isDemoProfile(p: Profile | null | undefined): boolean {
+  return !!p && (Object.keys(DEMO_PROFILE) as (keyof Profile)[]).every((k) => p[k] === DEMO_PROFILE[k]);
+}
+
 export function dateKey(d = new Date()): string {
   const y = d.getFullYear();
   const m = String(d.getMonth() + 1).padStart(2, "0");

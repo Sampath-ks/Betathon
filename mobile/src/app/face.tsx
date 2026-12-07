@@ -7,6 +7,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { Icon } from "@/components/Icon";
 import { Bar, Body, Button, H1, H2, Label, ListRow, Row, Screen } from "@/components/ui";
 import { analyzeFace, prepareImage } from "@/lib/ai";
+import { habitCosts } from "@/lib/costs";
 import { useStore } from "@/lib/store";
 import { colors, fonts } from "@/lib/theme";
 import type { FaceConcernKey, FaceScan } from "@/lib/types";
@@ -18,6 +19,10 @@ const CONCERN: Record<FaceConcernKey, string> = {
 const SEVERITY = ["", "Mild", "Moderate", "Marked"];
 
 function Result({ f, onRescan }: { f: FaceScan; onRescan: () => void }) {
+  const { today, history } = useStore();
+  // Habits the app measured itself, for when the AI didn't link any (or as extra).
+  const local = habitCosts(today, history).costs.filter((c) => ["sleep", "late", "screen", "water", "sugar"].includes(c.key));
+  const habits = f.habits?.length ? f.habits : local.map((c) => ({ habit: c.habit, seen: c.effects[0], fix: c.fix }));
   const fatigueColor = f.fatigue >= 60 ? colors.bad : f.fatigue >= 35 ? colors.warn : colors.good;
   return (
     <>
@@ -42,7 +47,7 @@ function Result({ f, onRescan }: { f: FaceScan; onRescan: () => void }) {
 
       {f.concerns.length ? (
         <View style={{ gap: 4 }}>
-          <H2>What the scan saw</H2>
+          <H2>What's wrong</H2>
           {f.concerns.map((c) => (
             <View key={c.key} style={styles.row}>
               <Row style={{ justifyContent: "space-between" }}>
@@ -57,8 +62,28 @@ function Result({ f, onRescan }: { f: FaceScan; onRescan: () => void }) {
         </View>
       ) : null}
 
+      {habits.length ? (
+        <View style={{ gap: 4 }}>
+          <H2>Fix these habits</H2>
+          <Body dim style={{ fontSize: 12.5 }}>What your face shows, the habit behind it, and the change.</Body>
+          {habits.map((h, i) => (
+            <View key={i} style={[styles.row, { gap: 6 }]}>
+              <Text style={{ fontFamily: fonts.serif, fontSize: 20, color: colors.text }}>{h.habit}</Text>
+              <Row gap={8} style={{ alignItems: "flex-start" }}>
+                <Text style={styles.tag}>SEEN</Text>
+                <Text style={styles.line}>{h.seen}</Text>
+              </Row>
+              <Row gap={8} style={{ alignItems: "flex-start" }}>
+                <Text style={[styles.tag, { color: colors.good }]}>FIX</Text>
+                <Text style={[styles.line, { color: colors.text, fontFamily: fonts.sansMedium }]}>{h.fix}</Text>
+              </Row>
+            </View>
+          ))}
+        </View>
+      ) : null}
+
       <View style={{ gap: 4 }}>
-        <H2>What to do</H2>
+        <H2>Daily skin routine</H2>
         {f.tips.map((t, i) => (
           <Row key={i} gap={12} style={[styles.row, { alignItems: "flex-start" }]}>
             <Text style={{ fontFamily: fonts.mono, fontSize: 11, color: colors.accent, marginTop: 3 }}>{String(i + 1).padStart(2, "0")}</Text>
@@ -77,7 +102,7 @@ function Result({ f, onRescan }: { f: FaceScan; onRescan: () => void }) {
 }
 
 export default function FaceScreen() {
-  const { state, addFace } = useStore();
+  const { state, addFace, today, history } = useStore();
   const [perm, requestPerm] = useCameraPermissions();
   const last = state.faces?.length ? state.faces[state.faces.length - 1] : null;
   const [mode, setMode] = useState<"result" | "camera" | "busy">(last ? "result" : "camera");
@@ -92,7 +117,21 @@ export default function FaceScreen() {
       setMode("busy");
       setError("");
       const b64 = await prepareImage(pic.uri, 720);
-      const r = await analyzeFace(state.settings.serverUrl, b64);
+      // Recent habits, so the AI can link what it sees to their causes.
+      const week = [...history.filter((d) => d.date < today.date).slice(-6), today];
+      const avg = (k: "sleepHours" | "screenMin" | "lateScreenMin" | "water" | "steps") => {
+        const v = week.map((d) => d[k] ?? 0).filter((x) => x > 0);
+        return v.length ? Math.round((v.reduce((a, b) => a + b, 0) / v.length) * 10) / 10 : undefined;
+      };
+      const context = {
+        lastNightSleepHours: today.sleepHours || undefined,
+        avgSleepHours: avg("sleepHours"),
+        avgScreenHours: avg("screenMin") ? Math.round(avg("screenMin")! / 6) / 10 : undefined,
+        avgLateNightScreenMin: avg("lateScreenMin"),
+        avgWaterGlasses: avg("water"),
+        avgSteps: avg("steps"),
+      };
+      const r = await analyzeFace(state.settings.serverUrl, b64, context);
       addFace({ ...r, date: new Date().toISOString(), photoUri: pic.uri });
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => undefined);
       setMode("result");
@@ -158,6 +197,8 @@ export default function FaceScreen() {
 
 const styles = StyleSheet.create({
   thumb: { width: 96, height: 120, borderRadius: 14 },
+  tag: { fontFamily: fonts.mono, fontSize: 9.5, letterSpacing: 1, color: colors.textDim, width: 34, marginTop: 3 },
+  line: { flex: 1, fontFamily: fonts.sans, fontSize: 13.5, lineHeight: 19, color: colors.textDim },
   row: { paddingVertical: 10, gap: 3, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border },
   camLabel: { fontFamily: fonts.mono, fontSize: 12, letterSpacing: 1.5, color: "#fff" },
   oval: { alignSelf: "center", width: 240, height: 320, borderRadius: 160, borderWidth: 2, borderColor: "rgba(255,255,255,0.8)" },

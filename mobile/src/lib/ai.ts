@@ -129,8 +129,8 @@ export async function askOrgan(serverUrl: string, organ: SystemKey, question: st
 
 export type FaceResult = Omit<FaceScan, "date" | "photoUri">;
 /** Selfie skin and fatigue check (wellness, not diagnosis). */
-export function analyzeFace(serverUrl: string, base64: string): Promise<FaceResult> {
-  return post<FaceResult>(serverUrl, "/api/face", { image: base64 }, 60000);
+export function analyzeFace(serverUrl: string, base64: string, context?: Record<string, unknown>): Promise<FaceResult> {
+  return post<FaceResult>(serverUrl, "/api/face", { image: base64, context }, 60000);
 }
 
 export interface MedicalResult {

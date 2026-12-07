@@ -4,6 +4,7 @@ import { Pressable, Text, View } from "react-native";
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated";
 import { AnatomyReveal } from "@/components/AnatomyReveal";
 import { CoachCard } from "@/components/CoachCard";
+import { HabitCostCard } from "@/components/HabitCostCard";
 import { Icon } from "@/components/Icon";
 import type { IconKey } from "@/components/Icon";
 import { Body, H1, H2, Label, ListRow, Row, Screen, Stat } from "@/components/ui";
@@ -28,6 +29,33 @@ function IconButton({ name, onPress, label }: { name: IconKey; onPress: () => vo
     >
       <Icon name={name} size={18} />
     </Pressable>
+  );
+}
+
+/** The three scans, up front where they're easy to find. */
+function ScanButtons({ faceDone, bodyDone, spinDone }: { faceDone: boolean; bodyDone: boolean; spinDone: boolean }) {
+  const items: { icon: IconKey; title: string; sub: string; to: "/scan" | "/face" | "/spin" }[] = [
+    { icon: "scan", title: "Body scan", sub: bodyDone ? "Shape · posture" : "2 photos", to: "/scan" },
+    { icon: "face", title: "Face scan", sub: faceDone ? "Skin · tiredness" : "1 selfie", to: "/face" },
+    { icon: "spin", title: "360° body", sub: spinDone ? "Turn & zoom" : "12 s video", to: "/spin" },
+  ];
+  return (
+    <Row gap={10}>
+      {items.map((it) => (
+        <Pressable
+          key={it.to}
+          onPress={() => router.push(it.to)}
+          style={({ pressed }) => ({
+            flex: 1, alignItems: "center", gap: 6, paddingVertical: 16, borderRadius: 14, borderWidth: 1,
+            borderColor: colors.border, backgroundColor: pressed ? colors.cardHi : colors.card,
+          })}
+        >
+          <Icon name={it.icon} size={22} color={colors.accent} />
+          <Text style={{ fontFamily: fonts.sansMedium, fontSize: 14, color: colors.text }}>{it.title}</Text>
+          <Text style={{ fontFamily: fonts.mono, fontSize: 9.5, letterSpacing: 0.6, color: colors.textDim }}>{it.sub.toUpperCase()}</Text>
+        </Pressable>
+      ))}
+    </Row>
   );
 }
 
@@ -95,12 +123,14 @@ export default function BodyScreen() {
 
       <TwinFigure day={today} />
 
+      <ScanButtons faceDone={!!state.faces?.length} bodyDone={!!store.latestScan} spinDone={!!state.spin} />
+
       <CoachCard />
+
+      <HabitCostCard />
 
       <View>
         <ListRow icon="plan" title="Your plan" detail="What to eat, which workout, time left" onPress={() => router.push("/plan")} />
-        <ListRow icon="spin" title="Body in 360°" detail={state.spin ? "Turn and zoom your recording" : "Record a 12-second turn-around"} onPress={() => router.push("/spin")} />
-        <ListRow icon="face" title="Face scan" detail={state.faces?.length ? "Skin, dark circles, tiredness" : "Skin type and how tired you look"} onPress={() => router.push("/face")} />
         <ListRow icon="shield" title="Health records" detail={state.health?.conditions.length ? state.health.conditions.map((c) => c.label).join(", ") : "Diabetes, BP, thyroid: upload a report"} onPress={() => router.push("/health")} />
         <ListRow icon="bag" title="Recommended for you" detail="Products matched to your scans" onPress={() => router.push("/shop")} />
         <ListRow icon="mind" title="Mind" detail="Mood check-in, breathing, grounding, journal" onPress={() => router.push("/mind")} />

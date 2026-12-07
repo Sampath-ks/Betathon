@@ -264,4 +264,6 @@ export interface FaceScan {
   fatigue: number; // 0..100
   summary: string;
   tips: string[];
+  /** What the AI linked from the face to the user's habits. */
+  habits?: { habit: string; seen: string; fix: string }[];
 }

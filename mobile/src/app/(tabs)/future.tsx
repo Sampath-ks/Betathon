@@ -1,16 +1,15 @@
-import { router } from "expo-router";
 import Slider from "@react-native-community/slider";
 import { useMemo, useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import { Icon, type IconKey } from "@/components/Icon";
-import { PixelTwin } from "@/components/PixelTwin";
-import { RealBody, realBodyUri } from "@/components/RealBody";
+import { AnatomyReveal } from "@/components/AnatomyReveal";
 import { Body, H1, Label, Row, Screen } from "@/components/ui";
 import { currentPath, projectFuture, twinMood, twinScore } from "@/lib/engine";
 import type { FutureInputs } from "@/lib/engine";
-import { defaultSprite } from "@/lib/pixel";
 import { useStore } from "@/lib/store";
 import { colors, fonts, scoreColor } from "@/lib/theme";
+
+const FIG_W = 120;
 
 const HORIZONS = [
   { days: 30, label: "30 days" },
@@ -40,13 +39,11 @@ function Figure({ title, score, children }: { title: string; score: number; chil
 
 export default function FutureScreen() {
   const store = useStore();
-  const { state, systems, history, latestScan, today } = store;
+  const { state, systems, history, today } = store;
   const profile = state.profile!;
   const path = useMemo(() => currentPath(history), [history]);
   const [inputs, setInputs] = useState<FutureInputs>(path);
   const [days, setDays] = useState(90);
-  const sprite = useMemo(() => latestScan?.sprite ?? defaultSprite(profile.sex), [latestScan, profile.sex]);
-  const bodyUri = realBodyUri(state.spin?.frames, latestScan?.photoUri);
   if (!systems) return null;
 
   const future = projectFuture(systems, inputs, profile, days);
@@ -63,41 +60,26 @@ export default function FutureScreen() {
         <H1>Future you</H1>
       </View>
 
+      {/* The same smooth 2D figure as the Body tab. The future one is reshaped by the
+          projected waist change and leans forward when posture is projected to slip. */}
       <Row style={{ justifyContent: "space-around", alignItems: "flex-end", marginTop: 4 }}>
         <Figure title="Today" score={nowScore}>
-          {bodyUri ? (
-            <RealBody uri={bodyUri} height={220} tone={nowMood.aura} />
-          ) : (
-            <PixelTwin sprite={sprite} height={180} aura={nowMood.aura} slouch={nowMood.slouch} bobMs={nowMood.bobMs} ghost />
-          )}
+          <View style={{ borderBottomWidth: 2, borderBottomColor: nowMood.aura, paddingBottom: 4 }}>
+            <AnatomyReveal width={FIG_W} interactive={false} />
+          </View>
         </Figure>
         <View style={{ marginBottom: 70 }}>
           <Icon name="arrow" size={20} color={colors.textFaint} />
         </View>
         <Figure title={`In ${horizon}`} score={future.score}>
-          {bodyUri ? (
-            <RealBody uri={bodyUri} height={220} tone={futureAura} waistScale={future.waistScale} glow={future.score / 100} />
-          ) : (
-          <PixelTwin
-            sprite={sprite}
-            height={180}
-            aura={futureAura}
-            slouch={future.slouch}
-            waistScale={future.waistScale}
-            glow={future.score / 100}
-            bobMs={future.score >= 72 ? 1100 : 2200}
-          />
-          )}
+          <View style={{ borderBottomWidth: 2, borderBottomColor: futureAura, paddingBottom: 4 }}>
+            <View style={{ transform: [{ scaleX: Math.max(0.85, Math.min(1.18, future.waistScale)) }, { rotate: `${Math.min(4, future.slouch * 6)}deg` }], opacity: 0.55 + (future.score / 100) * 0.45 }}>
+              <AnatomyReveal width={FIG_W} interactive={false} />
+            </View>
+          </View>
         </Figure>
       </Row>
 
-      {!bodyUri ? (
-        <Pressable onPress={() => router.push("/spin")} hitSlop={8}>
-          <Text style={{ fontFamily: fonts.sans, fontSize: 13, color: colors.accent, textAlign: "center", textDecorationLine: "underline" }}>
-            Record a 360° turn to see your real body here
-          </Text>
-        </Pressable>
-      ) : null}
       <Text style={{ fontFamily: fonts.serifItalic, fontSize: 20, color: colors.text, textAlign: "center" }}>{future.headline}</Text>
       <Text style={{ fontFamily: fonts.mono, fontSize: 11.5, color: colors.textDim, textAlign: "center" }}>
         BODY AGE {future.bodyAge} · WEIGHT {future.weightDeltaKg > 0 ? "+" : ""}

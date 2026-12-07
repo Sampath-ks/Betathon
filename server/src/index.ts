@@ -215,6 +215,7 @@ const FACE_SCHEMA = obj({
   fatigue: int,
   summary: str,
   tips: strList,
+  habits: { type: "array", items: obj({ habit: str, seen: str, fix: str }) },
 });
 
 const MEDICAL_CONDITIONS = [
@@ -365,9 +366,13 @@ app.post(
         "Only list concerns you can actually see. fatigue is 0-100 for how tired the face looks (eyes, puffiness, dark circles). " +
         "Never comment on age, attractiveness, weight, gender, race or ethnicity. " +
         "summary is 1-2 kind, non-judgemental sentences in second person. " +
-        "tips are 3-5 short, actionable habits (sleep, water, sunscreen, cleanser type, moisturiser...), no product brands, no medication.",
+        "tips are 3-5 short, actionable habits (sleep, water, sunscreen, cleanser type, moisturiser...), no product brands, no medication. " +
+        "habits: 2-4 entries linking what you SEE on the face to the person's habits in the context JSON (sleep hours, late-night screen minutes, " +
+        "screen time, water glasses, sugar grams, steps). habit is a short name (e.g. \"Sleep 5.8 h\"), seen is the visible sign it explains " +
+        "(e.g. \"dark circles and puffy lower lids\"), fix is one concrete change with a number (e.g. \"in bed by 11:30 pm for the next 7 nights\"). " +
+        "Only use habits that are actually off in the context; if the context is empty, base them on common causes of what you see.",
       image: requireImage(req),
-      text: "Do a wellness skin check on this selfie.",
+      text: `Do a wellness skin check on this selfie. Habit context: ${JSON.stringify(req.body?.context ?? {})}`,
       schema: FACE_SCHEMA,
       effort: "medium",
     });
@@ -378,6 +383,7 @@ app.post(
       .filter((c: { key: string }) => FACE_CONCERNS.includes(c.key))
       .map((c: { severity: unknown }) => ({ ...c, severity: clamp(c.severity, 1, 3) }));
     result.tips = (result.tips ?? []).slice(0, 5);
+    result.habits = (result.habits ?? []).slice(0, 4);
     return result;
   }),
 );

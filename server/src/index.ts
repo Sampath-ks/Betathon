@@ -1,48 +1,112 @@
 /**
  * BodyVerse AI proxy.
  *
- * Keeps the Claude credentials on the server so they never ship inside the
+ * Keeps the AI credentials on the server so they never ship inside the
  * mobile app. Every endpoint returns JSON; on failure it returns a non-2xx
  * status and the app falls back to its offline estimates.
+ *
+ * Photo scanning (food photos, screen-time screenshots) uses Gemini.
+ * Text features (day story, organ chat) use Claude when ANTHROPIC_API_KEY is
+ * set, otherwise Gemini.
  */
 import Anthropic from "@anthropic-ai/sdk";
+import { GoogleGenAI } from "@google/genai";
 import express from "express";
 import type { Request, Response } from "express";
 
-const MODEL = "claude-opus-5-5";
+const CLAUDE_MODEL = "claude-opus-5-5";
+const GEMINI_MODEL = process.env.GEMINI_MODEL || "gemini-3.5-flash";
+/** Tried in order when a model is busy or too slow. */
+const GEMINI_MODELS = [...new Set([GEMINI_MODEL, "gemini-3.8-flash", "gemini-3.5-flash-lite"])];
+/** Per-attempt limit, so a stuck model can't hang the phone. */
+const GEMINI_TIMEOUT_MS = 30_000;
+
+function withTimeout<T>(p: Promise<T>, ms: number): Promise<T> {
+  return new Promise((resolve, reject) => {
+    const t = setTimeout(() => reject(new Error(`timed out after ${ms / 1000}s`)), ms);
+    p.then((v) => { clearTimeout(t); resolve(v); }, (e) => { clearTimeout(t); reject(e); });
+  });
+}
 const PORT = Number(process.env.PORT ?? 8787);
 const FALLBACK_BETA = "server-side-fallback-2026-07-01";
 
-const client = new Anthropic();
+const gemini = process.env.GEMINI_API_KEY ? new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY }) : null;
+const claude = process.env.ANTHROPIC_API_KEY ? new Anthropic() : null;
+
 const app = express();
 app.use(express.json({ limit: "12mb" }));
 
 type JsonSchema = Record<string, unknown>;
 type Effort = "low" | "medium" | "high";
 
+interface ImageInput {
+  base64: string;
+  mediaType: string;
+}
+
 interface AskOptions {
   system: string;
-  content: Anthropic.Beta.BetaContentBlockParam[];
+  text: string;
+  image?: ImageInput;
   schema?: JsonSchema;
   effort?: Effort;
   maxTokens?: number;
 }
 
+/** Thrown when the upstream AI provider fails, so the route answers 502. */
+class UpstreamError extends Error {}
+
+/** One Gemini call; with a schema the reply is constrained to that JSON shape. */
+async function askGemini({ system, text, image, schema, maxTokens = 4000 }: AskOptions): Promise<string> {
+  if (!gemini) throw new Error("GEMINI_API_KEY is not set in server/.env");
+  const parts = [
+    ...(image ? [{ inlineData: { mimeType: image.mediaType, data: image.base64 } }] : []),
+    { text },
+  ];
+  let response;
+  let lastError = "";
+  // Busy models (503/429) are common: try the chosen model, then fall back to others.
+  for (const model of GEMINI_MODELS) {
+    try {
+      response = await withTimeout(gemini.models.generateContent({
+        model,
+        contents: [{ role: "user", parts }],
+        config: {
+          systemInstruction: system,
+          maxOutputTokens: maxTokens,
+          ...(schema ? { responseMimeType: "application/json", responseJsonSchema: schema } : {}),
+        },
+      }), GEMINI_TIMEOUT_MS);
+      break;
+    } catch (err) {
+      lastError = err instanceof Error ? err.message : String(err);
+      const busy = /\b(503|429|500)\b|UNAVAILABLE|RESOURCE_EXHAUSTED|overloaded|high demand|timed out|no longer available|NOT_FOUND/i.test(lastError);
+      console.warn(`[gemini] ${model} failed${busy ? " (busy), trying next model" : ""}: ${lastError.slice(0, 120)}`);
+      if (!busy) break;
+    }
+  }
+  if (!response) throw new UpstreamError(`Gemini: ${lastError}`);
+  const out = response.text?.trim();
+  if (!out) {
+    throw new UpstreamError(`Gemini returned no text (${response.candidates?.[0]?.finishReason ?? "unknown reason"})`);
+  }
+  return out;
+}
+
 /** One Claude call with server-side refusal fallback; returns the reply text. */
-async function ask({ system, content, schema, effort = "low", maxTokens = 4000 }: AskOptions): Promise<string> {
-  const response = await client.beta.messages.create({
-    model: MODEL,
+async function askClaude({ system, text, schema, effort = "low", maxTokens = 4000 }: AskOptions): Promise<string> {
+  if (!claude) throw new Error("ANTHROPIC_API_KEY is not set");
+  const response = await claude.beta.messages.create({
+    model: CLAUDE_MODEL,
     max_tokens: maxTokens,
     betas: [FALLBACK_BETA],
     fallbacks: "default",
     system,
-    output_config: schema
-      ? { effort, format: { type: "json_schema", schema } }
-      : { effort },
-    messages: [{ role: "user", content }],
+    output_config: schema ? { effort, format: { type: "json_schema", schema } } : { effort },
+    messages: [{ role: "user", content: [{ type: "text", text }] }],
   });
   if (response.stop_reason === "refusal") {
-    throw new Error("Claude declined this request");
+    throw new UpstreamError("Claude declined this request");
   }
   return response.content
     .filter((b): b is Anthropic.Beta.BetaTextBlock => b.type === "text")
@@ -51,11 +115,9 @@ async function ask({ system, content, schema, effort = "low", maxTokens = 4000 }
     .trim();
 }
 
-function imageBlock(base64: string, mediaType = "image/jpeg"): Anthropic.Beta.BetaImageBlockParam {
-  return {
-    type: "image",
-    source: { type: "base64", media_type: mediaType as "image/jpeg", data: base64 },
-  };
+/** Photo features always go to Gemini; text features prefer Claude when its key is set. */
+function ask(opts: AskOptions): Promise<string> {
+  return opts.image || !claude ? askGemini(opts) : askClaude(opts);
 }
 
 const num = { type: "number" };
@@ -105,7 +167,7 @@ function handler(fn: (req: Request) => Promise<unknown>) {
     try {
       res.json(await fn(req));
     } catch (err) {
-      const status = err instanceof Anthropic.APIError ? 502 : 500;
+      const status = err instanceof Anthropic.APIError || err instanceof UpstreamError ? 502 : 500;
       const message = err instanceof Error ? err.message : String(err);
       console.error(`[${req.path}]`, message);
       res.status(status).json({ error: message });
@@ -113,22 +175,25 @@ function handler(fn: (req: Request) => Promise<unknown>) {
   };
 }
 
-function requireImage(req: Request): { image: string; mediaType: string } {
+function requireImage(req: Request): ImageInput {
   const image = req.body?.image;
   if (typeof image !== "string" || image.length < 100) {
     throw new Error("Missing base64 image");
   }
-  return { image, mediaType: typeof req.body?.mediaType === "string" ? req.body.mediaType : "image/jpeg" };
+  return { base64: image, mediaType: typeof req.body?.mediaType === "string" ? req.body.mediaType : "image/jpeg" };
 }
 
 app.get("/health", (_req, res) => {
-  res.json({ ok: true, model: MODEL });
+  res.json({
+    ok: true,
+    vision: gemini ? GEMINI_MODEL : null,
+    text: claude ? CLAUDE_MODEL : gemini ? GEMINI_MODEL : null,
+  });
 });
 
 app.post(
   "/api/food",
   handler(async (req) => {
-    const { image, mediaType } = requireImage(req);
     const text = await ask({
       system:
         "You are a nutrition analyst for a wellness app used mostly in India. " +
@@ -138,7 +203,8 @@ app.post(
         "vitA and vitB12 in mcg; vitD in mcg. score is a 0-100 meal quality score. " +
         "impact is one short sentence on how this meal will affect energy over the next 3 hours. " +
         "tips are up to 2 short, practical suggestions. If no food is visible, return an empty items list.",
-      content: [imageBlock(image, mediaType), { type: "text", text: "Analyse this meal." }],
+      image: requireImage(req),
+      text: "Analyse this meal.",
       schema: FOOD_SCHEMA,
       effort: "medium",
     });
@@ -149,13 +215,13 @@ app.post(
 app.post(
   "/api/screentime",
   handler(async (req) => {
-    const { image, mediaType } = requireImage(req);
     const text = await ask({
       system:
         "Read a phone Screen Time / Digital Wellbeing screenshot. Extract total screen minutes for the day, " +
         "per-app minutes, and a category for each app. Estimate lateNightMinutes (use after 11pm) from any hourly " +
         "chart if visible, otherwise 0. Only report what the screenshot shows.",
-      content: [imageBlock(image, mediaType), { type: "text", text: "Extract the screen time." }],
+      image: requireImage(req),
+      text: "Extract the screen time.",
       schema: SCREEN_SCHEMA,
     });
     return JSON.parse(text);
@@ -173,7 +239,7 @@ app.post(
         "write `story`: 3-4 warm, plain-English sentences in second person describing the day and how it " +
         "affected their body, naming the cause-and-effect links. Then `insight`: one sentence with the single " +
         "most useful change for tomorrow. Wellness guidance only, never medical diagnosis.",
-      content: [{ type: "text", text: `Day data: ${day}\nSystem scores (0-100): ${systems}` }],
+      text: `Day data: ${day}\nSystem scores (0-100): ${systems}`,
       schema: STORY_SCHEMA,
     });
     return JSON.parse(text);
@@ -202,7 +268,7 @@ app.post(
         "Be warm, a little playful, and specific: cite their actual numbers from the context. " +
         "Answer in at most 3 short sentences and end with one concrete thing they can do. " +
         "Wellness guidance only; if they describe worrying symptoms, tell them to see a doctor.",
-      content: [{ type: "text", text: `Today's data: ${context}\n\nUser asks: ${question}` }],
+      text: `Today's data: ${context}\n\nUser asks: ${question}`,
       maxTokens: 1500,
     });
     return { reply };
@@ -210,5 +276,7 @@ app.post(
 );
 
 app.listen(PORT, "0.0.0.0", () => {
-  console.log(`BodyVerse AI server on http://0.0.0.0:${PORT} (model ${MODEL})`);
+  console.log(`BodyVerse AI server on http://0.0.0.0:${PORT}`);
+  console.log(`  photo scanning: ${gemini ? GEMINI_MODEL : "OFF (set GEMINI_API_KEY in .env)"}`);
+  console.log(`  story + chat:   ${claude ? CLAUDE_MODEL : gemini ? GEMINI_MODEL : "OFF"}`);
 });

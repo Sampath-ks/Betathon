@@ -138,7 +138,8 @@ Priority: 🔴 must have · 🟠 differentiator · 🟡 extra · ⚪ trust and p
 | Fingertip heart rate | Camera + flash, red-channel PPG, heart rate + HRV (RMSSD) |
 | Steps | Phone step counter (`expo-sensors` Pedometer), no watch needed |
 | Places / gym detection | `expo-location` + OpenStreetMap Overpass place types |
-| AI (food photos, screen time, story, organ chat) | Claude (`claude-opus-5-5`) through `/server`, so the API key never ships in the app |
+| AI photo scanning (food, screen-time screenshots) | Gemini (`gemini-3.5-flash`, falls back to other Gemini models when busy) through `/server`, so the key never ships in the app |
+| AI story + organ chat | Claude (`claude-opus-5-5`) if `ANTHROPIC_API_KEY` is set, otherwise Gemini |
 | Nutrition | Claude vision estimates, built-in Indian food table (offline), Open Food Facts (barcodes) |
 | Storage | AsyncStorage, all on the phone |
 
@@ -146,12 +147,21 @@ Priority: 🔴 must have · 🟠 differentiator · 🟡 extra · ⚪ trust and p
 
 ## Run it
 
+### Quick start (phone on USB)
+
+```bash
+cp server/.env.example server/.env   # add GEMINI_API_KEY
+npm run dev                          # from the repo root
+```
+
+This forwards the ports over USB, starts the AI server and opens the app on the phone. Both reload by themselves when code changes. Press Ctrl+C to stop.
+
 ### 1. AI server (laptop)
 
 ```bash
 cd server
 npm install
-cp .env.example .env        # add ANTHROPIC_API_KEY, or sign in with `ant auth login`
+cp .env.example .env        # add GEMINI_API_KEY (ANTHROPIC_API_KEY optional)
 npm start                   # http://0.0.0.0:8787
 ```
 

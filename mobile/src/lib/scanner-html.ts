@@ -91,10 +91,10 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 function buildSprite(img, mask, box, anchorsY) {
   const W = img.naturalWidth, H = img.naturalHeight;
   const data = pixelsOf(img);
-  const GH = 48, GW = 24;
+  const GH = 96, GW = 48;
   const bw = box.x1 - box.x0, bh = box.y1 - box.y0;
-  let cell = bh / 46;
-  if (bw / cell > GW - 2) cell = bw / (GW - 2);
+  let cell = bh / 92;
+  if (bw / cell > GW - 4) cell = bw / (GW - 4);
   const usedW = Math.round(bw / cell), usedH = Math.round(bh / cell);
   const offX = Math.floor((GW - usedW) / 2), offY = Math.max(1, GH - 1 - usedH);
   const colors = [];
@@ -113,18 +113,18 @@ function buildSprite(img, mask, box, anchorsY) {
       }
     }
     if (!total || hit / total < 0.45) continue;
-    // Posterize + boost saturation for a pixel-art look
+    // Light posterize: keeps the person recognisable while still reading as a twin
     r /= n; g /= n; b /= n;
     const avg = (r + g + b) / 3;
-    r = clamp(avg + (r - avg) * 1.35, 0, 255); g = clamp(avg + (g - avg) * 1.35, 0, 255); b = clamp(avg + (b - avg) * 1.35, 0, 255);
-    const q = (v) => Math.round(v / 42) * 42;
+    r = clamp(avg + (r - avg) * 1.1, 0, 255); g = clamp(avg + (g - avg) * 1.1, 0, 255); b = clamp(avg + (b - avg) * 1.1, 0, 255);
+    const q = (v) => Math.round(v / 16) * 16;
     const key = [q(r), q(g), q(b)];
     cells[(gy + offY) * GW + gx + offX] = key;
     colors.push(key.join(","));
   }
   const freq = {};
   colors.forEach((c) => (freq[c] = (freq[c] || 0) + 1));
-  const palette = Object.keys(freq).sort((a, b) => freq[b] - freq[a]).slice(0, 14).map((c) => c.split(",").map(Number));
+  const palette = Object.keys(freq).sort((a, b) => freq[b] - freq[a]).slice(0, 48).map((c) => c.split(",").map(Number));
   const pixels = cells.map((c) => {
     if (!c) return -1;
     let best = 0, bestD = 1e9;

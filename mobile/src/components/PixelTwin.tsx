@@ -41,6 +41,7 @@ function useRuns(sprite: Sprite, waistScale: number, slouch: number): RunRect[] 
   return useMemo(() => {
     const { w, h, pixels, anchors } = sprite;
     const cx = w / 2;
+    const k = w / 24; // sprites come in 24- and 48-wide grids; morphs are tuned in 24-grid units
     const span = Math.max(4, (anchors.hip - anchors.shoulder) * 1.1);
     const runs: RunRect[] = [];
     for (let y = 0; y < h; y++) {
@@ -48,9 +49,9 @@ function useRuns(sprite: Sprite, waistScale: number, slouch: number): RunRect[] 
       const weight = Math.max(0, 1 - dist / span);
       const f = 1 + (waistScale - 1) * weight * 1.6;
       // Slouch: head pushes forward and drops, shoulders round.
-      const above = y <= anchors.headEnd ? 1 : y <= anchors.shoulder + 3 ? 0.45 : 0;
-      const dx = slouch * 2.2 * above;
-      const dy = y <= anchors.headEnd ? slouch * 1.2 : 0;
+      const above = y <= anchors.headEnd ? 1 : y <= anchors.shoulder + 3 * k ? 0.45 : 0;
+      const dx = slouch * 2.2 * above * k;
+      const dy = y <= anchors.headEnd ? slouch * 1.2 * k : 0;
       let x = 0;
       while (x < w) {
         const c = pixels[y * w + x];
@@ -72,17 +73,18 @@ function useRuns(sprite: Sprite, waistScale: number, slouch: number): RunRect[] 
 
 function Organs({ sprite, scores }: { sprite: Sprite; scores: Partial<Record<SystemKey, number>> }) {
   const rects: { x: number; y: number; color: string }[] = [];
+  const k = sprite.w / 24;
   (Object.keys(ORGANS) as SystemKey[]).forEach((key) => {
     const o = ORGANS[key];
     const shape = SHAPES[o.shape];
     const color = scoreColor(scores[key] ?? 70);
     const places = key === "muscles" ? [{ x: 0.37, y: 0.68 }, { x: 0.63, y: 0.68 }, { x: 0.15, y: 0.42 }, { x: 0.85, y: 0.42 }] : [o];
     for (const p of places) {
-      const ox = Math.round(p.x * sprite.w - shape[0].length / 2);
-      const oy = Math.round(p.y * sprite.h - shape.length / 2);
+      const ox = p.x * sprite.w - (shape[0].length * k) / 2;
+      const oy = p.y * sprite.h - (shape.length * k) / 2;
       shape.forEach((row, ry) =>
         [...row].forEach((ch, rx) => {
-          if (ch === "X") rects.push({ x: ox + rx, y: oy + ry, color });
+          if (ch === "X") rects.push({ x: ox + rx * k, y: oy + ry * k, color });
         }),
       );
     }
@@ -90,7 +92,7 @@ function Organs({ sprite, scores }: { sprite: Sprite; scores: Partial<Record<Sys
   return (
     <>
       {rects.map((r, i) => (
-        <Rect key={i} x={r.x - 0.04} y={r.y - 0.04} width={1.08} height={1.08} fill={r.color} />
+        <Rect key={i} x={r.x - 0.04} y={r.y - 0.04} width={k + 0.08} height={k + 0.08} fill={r.color} />
       ))}
     </>
   );
@@ -101,7 +103,7 @@ function PixelTwinBase({
   xray = false, scores = {}, onOrganPress, glow = 0.6, ghost = false,
 }: PixelTwinProps) {
   const runs = useRuns(sprite, waistScale, slouch);
-  const pad = 4;
+  const pad = 4 * (sprite.w / 24);
   const vbW = sprite.w + pad * 2;
   const width = (height * vbW) / sprite.h;
   const bob = useRef(new Animated.Value(0)).current;

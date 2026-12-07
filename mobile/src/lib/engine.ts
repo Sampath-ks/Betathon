@@ -401,6 +401,15 @@ export function projectFuture(
 }
 
 /** Infer the inputs the user is living today from their recent history. */
+/** Sugar actually eaten: grams per day, averaged over the recent days that have meals logged. */
+export function sugarIntake(days: DayLog[]): { grams: number; meals: number; days: number } {
+  const logged = days.slice(-7).filter((d) => d.meals.length);
+  const meals = logged.reduce((n, d) => n + d.meals.length, 0);
+  if (!logged.length) return { grams: 0, meals: 0, days: 0 };
+  const total = logged.reduce((s, d) => s + dayNutrients(d).sugar, 0);
+  return { grams: total / logged.length, meals, days: logged.length };
+}
+
 export function currentPath(days: DayLog[]): FutureInputs {
   const recent = days.slice(-7);
   if (!recent.length) return { sleep: 7, steps: 6000, sugar: 40, screen: 4, workouts: 2 };
@@ -408,7 +417,8 @@ export function currentPath(days: DayLog[]): FutureInputs {
   return {
     sleep: Math.round(avg((d) => d.sleepHours || 7) * 2) / 2,
     steps: Math.round(avg((d) => d.steps) / 500) * 500,
-    sugar: Math.round(avg((d) => dayNutrients(d).sugar) / 5) * 5,
+    // Days with no food logged would read as "no sugar", so only days with meals count.
+    sugar: Math.round(sugarIntake(days).grams / 5) * 5,
     screen: Math.round(avg((d) => d.screenMin / 60) * 2) / 2,
     workouts: Math.round(recent.filter((d) => d.workoutMin > 0).length * (7 / recent.length)),
   };

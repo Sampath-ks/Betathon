@@ -42,12 +42,21 @@ try {
 const LAYERS = ['skin', 'muscle', 'organs', 'skeleton'];
 const LABEL = { skin: 'BODY', muscle: 'MUSCLE', organs: 'ORGANS', skeleton: 'SKELETON' };
 const HOLD_MS = [380, 1150, 1950];
-const OPACITY = {
-  skin: { skin: 1, muscle: 0, organs: 0, skeleton: 0 },
-  muscle: { skin: 0.08, muscle: 1, organs: 0, skeleton: 0 },
-  organs: { skin: 0.07, muscle: 0, organs: 1, skeleton: 0.14 },
-  skeleton: { skin: 0.07, muscle: 0, organs: 0, skeleton: 1 },
-};
+/** Generated 3D models (image-to-3D from the app's own body plates), served from the repo. */
+const MODEL_BASE = 'https://raw.githubusercontent.com/Sampath-ks/Betathon/main/mobile/assets/3d/';
+const GROUPS = ['skin', 'skinReal', 'muscle', 'muscleReal', 'muscleGlow', 'organs', 'skeleton'];
+const real = { skin: false, muscle: false };
+/** How visible each group is for the current layer. Generated models replace the built ones once loaded. */
+function target(g) {
+  const L = layer;
+  if (g === 'skin') return L === 'skin' ? (real.skin ? 0 : 1) : L === 'muscle' ? 0.08 : 0.07;
+  if (g === 'skinReal') return L === 'skin' && real.skin ? 1 : 0;
+  if (g === 'muscle') return L === 'muscle' && !real.muscle ? 1 : 0;
+  if (g === 'muscleReal' || g === 'muscleGlow') return L === 'muscle' && real.muscle ? 1 : 0;
+  if (g === 'organs') return L === 'organs' ? 1 : 0;
+  if (g === 'skeleton') return L === 'skeleton' ? 1 : L === 'organs' ? 0.14 : 0;
+  return 0;
+}
 
 // ---- Renderer, camera, light ----------------------------------------------------------------
 let W = innerWidth, H = innerHeight;
@@ -74,7 +83,7 @@ const fill = new THREE.DirectionalLight(0xffffff, 0.35); fill.position.set(-2.4,
 const body = new THREE.Group();
 scene.add(body);
 const groups = {}, pick = {}, layerMats = {};
-LAYERS.forEach((l) => { groups[l] = new THREE.Group(); body.add(groups[l]); pick[l] = []; layerMats[l] = new Set(); });
+GROUPS.forEach((l) => { groups[l] = new THREE.Group(); body.add(groups[l]); pick[l] = []; layerMats[l] = new Set(); });
 
 // Soft contact shadow under the feet.
 (function () {
@@ -362,12 +371,12 @@ Object.keys(parts).forEach((id) => {
 
 // ---- State ----------------------------------------------------------------------------------
 let layer = 'skin';
-const cur = Object.assign({}, OPACITY.skin);
+const cur = {};
 let rotY = 0, vel = 0, targetRot = null, autoSpin = true, lastTouch = 0;
 let selected = null, hovered = null, moods = {}, names = {};
 
 function setLayer(l, fromUser) {
-  if (!OPACITY[l] || l === layer) return;
+  if (!LAYERS.includes(l) || l === layer) return;
   layer = l;
   if (selected && parts[selected] && parts[selected].layer !== l) setSelected(null, true);
   if (fromUser) post({ t: 'layer', layer: l });
@@ -499,8 +508,9 @@ function frame(now) {
   body.rotation.y = rotY;
 
   // Layers fade into each other.
-  LAYERS.forEach((l) => {
-    const tgt = OPACITY[layer][l];
+  GROUPS.forEach((l) => {
+    const tgt = target(l);
+    if (cur[l] === undefined) cur[l] = tgt;
     cur[l] += (tgt - cur[l]) * Math.min(1, dt * 7);
     if (Math.abs(cur[l] - tgt) < 0.003) cur[l] = tgt;
     groups[l].visible = cur[l] > 0.01;
@@ -521,6 +531,12 @@ function frame(now) {
     else if (mood === 'happy' && layer !== 'skin') { m.emissive.setHex(0x4f8a52); m.emissiveIntensity = 0.22; }
     else if (mood === 'strained' && layer !== 'skin') { m.emissive.setHex(0xd08a2a); m.emissiveIntensity = 0.12 + 0.14 * pulse; }
     else { m.emissive.setHex(0x000000); m.emissiveIntensity = 0; }
+  });
+
+  groups.muscleGlow.children.forEach((g) => {
+    const on = g.userData.id === selected || g.userData.id === hovered;
+    g.visible = on;
+    if (on) g.material.opacity = cur.muscleGlow * (0.35 + 0.2 * pulse);
   });
 
   // Camera eases toward its target.
@@ -550,4 +566,50 @@ addEventListener('resize', () => {
 cam.dist = cam.tDist = fitDist();
 requestAnimationFrame(frame);
 post({ t: 'ready', parts: Object.keys(parts) });
+
+// ---- Generated models ----------------------------------------------------------------------
+function fitReal(obj) {
+  const box = new THREE.Box3().setFromObject(obj), size = box.getSize(new THREE.Vector3());
+  obj.scale.setScalar(1.74 / size.y);
+  obj.updateMatrixWorld(true);
+  box.setFromObject(obj);
+  const c = box.getCenter(new THREE.Vector3());
+  obj.position.set(-c.x, -box.min.y, -c.z);
+}
+function meshesOf(obj) { const out = []; obj.traverse((o) => { if (o.isMesh) out.push(o); }); return out; }
+function useMat(m, group) {
+  m.userData.base = m.emissive ? m.emissive.clone() : null;
+  layerMats[group].add(m);
+}
+(async function loadReal() {
+  try {
+    const { GLTFLoader } = await import('three/addons/loaders/GLTFLoader.js');
+    const loader = new GLTFLoader();
+    const load = (name) => loader.loadAsync(MODEL_BASE + name);
+    const skinGltf = await load('skin.glb');
+    const skin = skinGltf.scene; fitReal(skin); groups.skinReal.add(skin);
+    const sm = meshesOf(skin);
+    sm.forEach((m) => { m.userData.id = 'skin'; useMat(m.material, 'skinReal'); });
+    parts.skin.meshes = sm; pick.skin = sm; real.skin = true;
+    post({ t: 'model', name: 'skin' });
+
+    const muscleGltf = await load('muscle.glb');
+    const mus = muscleGltf.scene; fitReal(mus); groups.muscleReal.add(mus);
+    meshesOf(mus).forEach((m) => useMat(m.material, 'muscleReal'));
+    // The built muscles stay as invisible tap targets; the chosen one glows over the model.
+    Object.keys(parts).filter((id) => parts[id].layer === 'muscle').forEach((id) => {
+      parts[id].meshes.forEach((src) => {
+        const g = new THREE.Mesh(src.geometry, new THREE.MeshBasicMaterial({ color: 0xffc89a, transparent: true, opacity: 0, depthTest: false, depthWrite: false }));
+        g.position.copy(src.position); g.quaternion.copy(src.quaternion); g.scale.copy(src.scale).multiplyScalar(1.04);
+        g.userData.id = id; g.visible = false; g.renderOrder = 10;
+        groups.muscleGlow.add(g);
+      });
+    });
+    pick.muscle = pick.muscle.filter((m) => m.userData.id);
+    real.muscle = true;
+    post({ t: 'model', name: 'muscle' });
+  } catch (e) {
+    post({ t: 'log', msg: 'generated model not loaded: ' + e });
+  }
+})();
 </script></body></html>`;

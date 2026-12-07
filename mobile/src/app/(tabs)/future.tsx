@@ -5,7 +5,7 @@ import { Icon, type IconKey } from "@/components/Icon";
 import { AnatomyReveal } from "@/components/AnatomyReveal";
 import { ModelSection, TodayBriefSection, WorkoutsSection } from "@/components/FutureSections";
 import { Body, H1, Label, Row, Screen } from "@/components/ui";
-import { currentPath, projectFuture, twinMood, twinScore } from "@/lib/engine";
+import { currentPath, projectFuture, sugarIntake, twinMood, twinScore } from "@/lib/engine";
 import type { FutureInputs } from "@/lib/engine";
 import { modelRows } from "@/lib/model";
 import { useStore } from "@/lib/store";
@@ -44,6 +44,7 @@ export default function FutureScreen() {
   const { state, systems, history, today, latestScan } = store;
   const profile = state.profile!;
   const path = useMemo(() => currentPath(history), [history]);
+  const sugar = useMemo(() => sugarIntake(history), [history]);
   const [inputs, setInputs] = useState<FutureInputs>(path);
   const [days, setDays] = useState(90);
   if (!systems) return null;
@@ -123,6 +124,13 @@ export default function FutureScreen() {
               </Row>
               <Text style={{ color: colors.text, fontFamily: fonts.mono, fontSize: 13 }}>{s.fmt(inputs[s.key])}</Text>
             </Row>
+            {s.key === "sugar" ? (
+              <Text style={{ fontFamily: fonts.sans, fontSize: 12, color: colors.textDim, marginLeft: 27, marginTop: 2 }}>
+                {sugar.meals
+                  ? `${Math.round(sugar.grams)} g a day from ${sugar.meals} meal${sugar.meals === 1 ? "" : "s"} you logged`
+                  : "Log meals in Food to measure your real sugar"}
+              </Text>
+            ) : null}
             <Slider
               minimumValue={s.min}
               maximumValue={s.max}

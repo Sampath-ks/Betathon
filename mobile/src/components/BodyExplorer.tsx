@@ -16,8 +16,8 @@ const MOOD_COLOR: Record<Mood, string> = { happy: colors.good, okay: colors.text
 
 function LayerChips({ value, onChange }: { value: BodyLayer; onChange: (l: BodyLayer) => void }) {
   return (
-    <Row gap={0} style={{ borderWidth: 1, borderColor: colors.text, borderRadius: 4, overflow: "hidden", alignSelf: "stretch" }}>
-      {LAYERS.map((l, i) => {
+    <Row gap={0} style={{ backgroundColor: colors.bgSoft, borderRadius: 22, padding: 4, alignSelf: "stretch" }}>
+      {LAYERS.map((l) => {
         const on = l === value;
         return (
           <Pressable
@@ -25,9 +25,9 @@ function LayerChips({ value, onChange }: { value: BodyLayer; onChange: (l: BodyL
             onPress={() => onChange(l)}
             accessibilityRole="button"
             accessibilityState={{ selected: on }}
-            style={{ flex: 1, paddingVertical: 9, alignItems: "center", backgroundColor: on ? colors.text : "transparent", borderLeftWidth: i ? 1 : 0, borderColor: colors.text }}
+            style={{ flex: 1, paddingVertical: 9, alignItems: "center", borderRadius: 18, backgroundColor: on ? colors.text : "transparent" }}
           >
-            <Text style={{ fontFamily: fonts.sansMedium, fontSize: 13, color: on ? colors.onAccent : colors.text }}>{LAYER_LABEL[l]}</Text>
+            <Text style={{ fontFamily: fonts.sansMedium, fontSize: 13, color: on ? colors.onAccent : colors.textDim }}>{LAYER_LABEL[l]}</Text>
           </Pressable>
         );
       })}
@@ -53,7 +53,7 @@ function Section({ title, items, color = colors.text }: { title: string; items: 
 function PartCard({ part, ctx, onClose }: { part: BodyPart; ctx: BodyCtx; onClose: () => void }) {
   const { mood, reasons } = partStatus(part, ctx);
   return (
-    <View style={{ borderWidth: 1, borderColor: colors.border, backgroundColor: colors.card, borderRadius: 6, padding: 16, gap: 14 }}>
+    <View style={{ borderWidth: 1, borderColor: colors.border, backgroundColor: colors.card, borderRadius: 14, padding: 18, gap: 14 }}>
       <Row style={{ justifyContent: "space-between", alignItems: "flex-start" }}>
         <View style={{ flex: 1, gap: 2 }}>
           <Text style={{ fontFamily: fonts.mono, fontSize: 10, letterSpacing: 1.2, color: colors.textDim }}>{LAYER_LABEL[part.layer].toUpperCase()}{part.aka ? ` · ${part.aka.toUpperCase()}` : ""}</Text>
@@ -101,28 +101,34 @@ function PartCard({ part, ctx, onClose }: { part: BodyPart; ctx: BodyCtx; onClos
   );
 }
 
-/** Parts your habits are treating well or badly, as tappable chips. */
+const ORDER: Record<string, number> = { organs: 0, muscle: 1, skeleton: 2, skin: 3 };
+
+/** A short read of how your habits treat what's inside: organs first, a few names each. */
 function MoodSummary({ moods, onPick }: { moods: Record<string, Mood>; onPick: (id: string) => void }) {
-  const group = (m: Mood) => PARTS.filter((p) => p.layer !== "skin" && moods[p.id] === m);
+  const group = (m: Mood) =>
+    PARTS.filter((p) => p.layer !== "skin" && moods[p.id] === m).sort((a, b) => ORDER[a.layer] - ORDER[b.layer]);
+  const care = group("strained");
+  const happy = group("happy");
   const rows: { mood: Mood; title: string; items: BodyPart[] }[] = [
-    { mood: "strained", title: "Needs care", items: group("strained") },
-    { mood: "happy", title: "Happy with your habits", items: group("happy") },
+    { mood: "strained", title: `${care.length} need care`, items: care.slice(0, 5) },
+    { mood: "happy", title: `${happy.length} doing well`, items: happy.slice(0, 5) },
   ];
   return (
-    <View style={{ gap: 10 }}>
+    <View style={{ gap: 12, padding: 16, borderRadius: 14, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border }}>
+      <Text style={{ fontFamily: fonts.serif, fontSize: 24, color: colors.text }}>Inside you</Text>
       {rows.map((row) =>
         row.items.length ? (
-          <View key={row.mood} style={{ gap: 6 }}>
+          <View key={row.mood} style={{ gap: 8 }}>
             <Row gap={6}>
               <View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: MOOD_COLOR[row.mood] }} />
-              <Text style={{ fontFamily: fonts.mono, fontSize: 10, letterSpacing: 1.2, color: colors.textDim }}>{row.title.toUpperCase()}</Text>
+              <Text style={{ fontFamily: fonts.sansMedium, fontSize: 13, color: colors.textDim }}>{row.title}</Text>
             </Row>
             <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
               {row.items.map((p) => (
                 <Pressable
                   key={p.id}
                   onPress={() => onPick(p.id)}
-                  style={({ pressed }) => ({ paddingHorizontal: 10, paddingVertical: 6, borderRadius: 3, borderWidth: 1, borderColor: MOOD_COLOR[row.mood], backgroundColor: pressed ? colors.cardHi : "transparent" })}
+                  style={({ pressed }) => ({ paddingHorizontal: 12, paddingVertical: 7, borderRadius: 16, backgroundColor: pressed ? colors.cardHi : colors.bg, borderWidth: 1, borderColor: colors.border })}
                 >
                   <Text style={{ fontFamily: fonts.sans, fontSize: 13, color: colors.text }}>{p.name}</Text>
                 </Pressable>
@@ -143,6 +149,7 @@ export function BodyExplorer({ day }: { day: DayLog }) {
   const [selected, setSelected] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
   const [ready, setReady] = useState(false);
+  const [touched, setTouched] = useState(false);
 
   const ctx = useMemo(() => bodyCtx(history, state.health), [history, state.health]);
   const moods = useMemo(() => Object.fromEntries(PARTS.map((p) => [p.id, partStatus(p, ctx).mood])), [ctx]);
@@ -173,21 +180,21 @@ export function BodyExplorer({ day }: { day: DayLog }) {
           selected={selected}
           moods={moods}
           names={names}
-          onLayer={(l) => setLayer(l)}
-          onSelect={(id) => setSelected(id)}
+          onLayer={(l) => { setLayer(l); setTouched(true); }}
+          onSelect={(id) => { setSelected(id); setTouched(true); }}
           onFail={() => setFailed(true)}
           onReady={() => setReady(true)}
         />
         {!ready ? (
           <View pointerEvents="none" style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0, alignItems: "center", justifyContent: "center", gap: 10 }}>
             <AnatomyReveal width={Math.min(width * 0.5, 240)} interactive={false} />
-            <Text style={{ fontFamily: fonts.mono, fontSize: 10, letterSpacing: 1.4, color: colors.textDim }}>BUILDING YOUR 3D BODY</Text>
+          </View>
+        ) : !touched ? (
+          <View pointerEvents="none" style={{ position: "absolute", bottom: 14, alignSelf: "center", paddingHorizontal: 14, paddingVertical: 7, borderRadius: 16, backgroundColor: "rgba(247,243,239,0.92)", borderWidth: 1, borderColor: colors.border }}>
+            <Text style={{ fontFamily: fonts.sans, fontSize: 12.5, color: colors.textDim }}>Hold to look inside</Text>
           </View>
         ) : null}
       </View>
-      <Text style={{ fontFamily: fonts.mono, fontSize: 10, letterSpacing: 1.2, color: colors.textDim, textAlign: "center" }}>
-        DRAG TO TURN · HOLD TO GO DEEPER · TAP A PART
-      </Text>
       <LayerChips value={layer} onChange={(l) => { setLayer(l); if (part && part.layer !== l) setSelected(null); }} />
       {part ? <PartCard part={part} ctx={ctx} onClose={() => setSelected(null)} /> : <MoodSummary moods={moods} onPick={pick} />}
     </View>

@@ -8,6 +8,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import Svg, { Circle, Line, Rect } from "react-native-svg";
 import { WebView } from "react-native-webview";
 import type { WebViewMessageEvent } from "react-native-webview";
+import { Icon } from "@/components/Icon";
 import { PixelTwin } from "@/components/PixelTwin";
 import { Bar, Body, Button, Card, H1, H2, Label, Pill, Row, Screen, Stat } from "@/components/ui";
 import { prepareImage } from "@/lib/ai";
@@ -211,20 +212,20 @@ function ScanFlow({
         <Label>Full body scan</Label>
         <H1>Let's build your twin</H1>
         {[
-          ["📱", "Prop your phone up at waist height (against a bottle or books)."],
-          ["🧍", "Step back ~2.5 m so your whole body, head to feet, fits the outline."],
-          ["🧱", "Stand against a plain wall in good light, in fitted clothes."],
-          ["👐", "Keep your arms slightly away from your body."],
-          ["🔄", "We'll take a front photo, then a side photo. 5-second timer each."],
+          ["phone", "Prop your phone up at waist height (against a bottle or books)."],
+          ["steps", "Step back ~2.5 m so your whole body, head to feet, fits the outline."],
+          ["sun", "Stand against a plain wall in good light, in fitted clothes."],
+          ["activity", "Keep your arms slightly away from your body."],
+          ["camera", "We'll take a front photo, then a side photo. 5-second timer each."],
         ].map(([e, t]) => (
           <Row key={t} gap={12}>
-            <Text style={{ fontSize: 22 }}>{e}</Text>
+            <Icon name={e} size={20} color={colors.textDim} />
             <Body style={{ flex: 1 }}>{t}</Body>
           </Row>
         ))}
         <Card>
           <Body dim style={{ fontSize: 12 }}>
-            🔒 On-device AI (MediaPipe) finds 33 body points and your outline. Nothing leaves your phone. {modelError ? `⚠ ${modelError}` : modelReady ? "✓ Model loaded" : "Loading model…"}
+            On-device AI (MediaPipe) finds 33 body points and your outline. Nothing leaves your phone. {modelError ? modelError : modelReady ? "Model loaded." : "Loading model…"}
           </Body>
         </Card>
         <Button title="Start scan" onPress={() => setPhase("front")} />
@@ -303,7 +304,7 @@ function ScanFlow({
       <Label>Scan complete</Label>
       <H1>Meet your twin</H1>
       <Row style={{ alignItems: "flex-end", justifyContent: "center", gap: 20 }}>
-        <PixelTwin sprite={result!.sprite} height={260} aura={colors.accent2} bubble="✨" />
+        <PixelTwin sprite={result!.sprite} height={260} aura={colors.accent2} />
       </Row>
       {front ? (
         <Card>

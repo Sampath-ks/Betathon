@@ -7,7 +7,7 @@ import {
   Activity, ArrowRight, BedDouble, Brain, Briefcase, Camera, Candy, Check, ChevronRight, Clock,
   CloudLightning, CloudSun, Dumbbell, Flame, Footprints, Gauge, Heart, HeartPulse, House, Image,
   Lightbulb, MapPin, MessageCircle, Minus, Moon, Plus, Salad, ScanLine, Search, Settings, Smartphone,
-  Sun, Target, Timer, Trash, Trees, TrendingUp, Utensils, X, Zap, Barcode, Droplet,
+  Sun, Target, Timer, Trash, Trees, TrendingUp, TrendingDown, Utensils, X, Zap, Barcode, Droplet, Lock, Share2,
 } from "lucide-react-native";
 import type { LucideIcon } from "lucide-react-native";
 import { colors } from "@/lib/theme";
@@ -19,7 +19,7 @@ const ICONS = {
   home: House, image: Image, tip: Lightbulb, place: MapPin, chat: MessageCircle, minus: Minus, moon: Moon,
   plus: Plus, meal: Salad, scan: ScanLine, search: Search, settings: Settings, phone: Smartphone, sun: Sun,
   focus: Target, timer: Timer, trash: Trash, park: Trees, up: TrendingUp, food: Utensils, close: X,
-  energy: Zap, barcode: Barcode, water: Droplet,
+  energy: Zap, barcode: Barcode, water: Droplet, down: TrendingDown, lock: Lock, share: Share2,
 } satisfies Record<string, LucideIcon>;
 
 export type IconKey = keyof typeof ICONS;

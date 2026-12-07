@@ -4,10 +4,11 @@ import { router } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 import { Animated, Pressable, Text, View } from "react-native";
 import { WebView } from "react-native-webview";
+import { Icon } from "@/components/Icon";
 import { Bar, Body, Button, Card, H1, Label, Row, Screen, Stat } from "@/components/ui";
 import { HEART_RATE_HTML } from "@/lib/scanner-html";
 import { useStore } from "@/lib/store";
-import { colors, mono } from "@/lib/theme";
+import { colors, fonts, mono } from "@/lib/theme";
 
 type Step = "hr" | "reaction" | "mood" | "done";
 
@@ -43,7 +44,9 @@ function HeartRateStep({ onDone }: { onDone: (bpm: number, rmssd: number) => voi
   return (
     <View style={{ gap: 14 }}>
       <Card style={{ alignItems: "center" }}>
-        <Animated.Text style={{ fontSize: 64, transform: [{ scale: beat }] }}>❤️</Animated.Text>
+        <Animated.View style={{ transform: [{ scale: beat }] }}>
+          <Icon name="heart" size={64} color={colors.accent} strokeWidth={1.2} />
+        </Animated.View>
         <Body style={{ textAlign: "center", fontWeight: "700" }}>
           {error ? "Measurement failed" : covered ? "Reading your pulse… hold still" : "Cover the back camera AND flash with your fingertip"}
         </Body>
@@ -152,7 +155,7 @@ function ReactionStep({ onDone }: { onDone: (ms: number) => void }) {
   );
 }
 
-const MOODS = ["😫", "😕", "😐", "🙂", "🤩"];
+const MOODS = ["Drained", "Low", "Okay", "Good", "Great"];
 
 export default function CheckinScreen() {
   const { updateToday, today } = useStore();
@@ -178,7 +181,9 @@ export default function CheckinScreen() {
     <Screen>
       <Row style={{ justifyContent: "space-between" }}>
         <Label>Morning body scan · {stepIndex}/3</Label>
-        <Button title="✕" small variant="ghost" onPress={() => router.back()} />
+        <Pressable hitSlop={12} onPress={() => router.back()}>
+          <Icon name="close" size={22} />
+        </Pressable>
       </Row>
       {step === "hr" ? (
         <>
@@ -197,10 +202,11 @@ export default function CheckinScreen() {
       {step === "mood" ? (
         <>
           <H1>How do you feel?</H1>
-          <Row style={{ justifyContent: "space-between" }}>
+          <Row gap={6}>
             {MOODS.map((e, i) => (
-              <Pressable key={e} onPress={() => finish(i + 1)} style={{ padding: 10, borderRadius: 16, backgroundColor: colors.card }}>
-                <Text style={{ fontSize: 40 }}>{e}</Text>
+              <Pressable key={e} onPress={() => finish(i + 1)} style={{ flex: 1, alignItems: "center", paddingVertical: 14, borderWidth: 1, borderColor: colors.border, borderRadius: 8 }}>
+                <Text style={{ fontFamily: fonts.serif, fontSize: 26, color: colors.text }}>{i + 1}</Text>
+                <Text style={{ fontFamily: fonts.sans, fontSize: 11, color: colors.textDim }}>{e}</Text>
               </Pressable>
             ))}
           </Row>
@@ -208,7 +214,7 @@ export default function CheckinScreen() {
       ) : null}
       {step === "done" ? (
         <>
-          <H1>Twin updated ✨</H1>
+          <H1>Twin updated</H1>
           <Card>
             <Row>
               <Stat label="Pulse" value={hr.bpm ? `${hr.bpm}` : "–"} sub="bpm" color={hr.bpm > 85 ? colors.bad : colors.good} />

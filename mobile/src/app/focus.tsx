@@ -1,7 +1,8 @@
 import * as Haptics from "expo-haptics";
 import { router } from "expo-router";
 import { useEffect, useRef, useState } from "react";
-import { AppState, Text, View } from "react-native";
+import { AppState, Pressable, Text, View } from "react-native";
+import { Icon } from "@/components/Icon";
 import { Body, Button, H1, Label, Ring, Row, Screen } from "@/components/ui";
 import { useStore } from "@/lib/store";
 import { colors, mono } from "@/lib/theme";
@@ -56,10 +57,12 @@ export default function FocusScreen() {
     <Screen>
       <Row style={{ justifyContent: "space-between" }}>
         <Label>Deep focus</Label>
-        <Button title="✕" small variant="ghost" onPress={() => (running || left < LENGTH) && !saved ? save() : router.back()} />
+        <Pressable hitSlop={12} onPress={() => (running || left < LENGTH) && !saved ? save() : router.back()}>
+          <Icon name="close" size={22} />
+        </Pressable>
       </Row>
-      <H1>{done ? "Focus block complete 🎯" : "One thing. 25 minutes."}</H1>
-      <Body dim>Leave the app and it counts as a distraction. Your 🧠 Mind score feeds on these sessions.</Body>
+      <H1>{done ? "Focus block complete" : "One thing. 25 minutes."}</H1>
+      <Body dim>Leave the app and it counts as a distraction. Your Mind score feeds on these sessions.</Body>
       <View style={{ alignItems: "center", marginVertical: 24 }}>
         <Ring value={LENGTH - left} max={LENGTH} size={240} stroke={14} color={done ? colors.good : colors.accent}>
           <Text style={{ color: colors.text, fontSize: 56, fontWeight: "900", fontFamily: mono }}>{mm}:{ss}</Text>

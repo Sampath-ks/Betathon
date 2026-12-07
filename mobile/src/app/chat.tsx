@@ -3,6 +3,7 @@ import { useRef, useState } from "react";
 import type { ComponentRef } from "react";
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, TextInput, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { Icon } from "@/components/Icon";
 import { Button, Row } from "@/components/ui";
 import { askOrgan } from "@/lib/ai";
 import { dayNutrients, morningBrief } from "@/lib/engine";
@@ -34,7 +35,7 @@ export default function ChatScreen() {
   const [organ, setOrgan] = useState<SystemKey>("heart");
   const [input, setInput] = useState("");
   const [msgs, setMsgs] = useState<Msg[]>([
-    { from: "heart", text: "Hey, it's your heart 👋 Pick any part of your body and ask it anything." },
+    { from: "heart", text: "Hey, it's your heart. Pick any part of your body and ask it anything." },
   ]);
   const [loading, setLoading] = useState(false);
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
@@ -85,7 +86,10 @@ export default function ChatScreen() {
                 backgroundColor: organ === k ? SYSTEM_META[k].color + "30" : colors.card,
               }}
             >
-              <Text style={{ color: colors.text, fontWeight: "700" }}>{SYSTEM_META[k].emoji} {SYSTEM_META[k].label}</Text>
+              <Row gap={6}>
+                <Icon name={SYSTEM_META[k].icon} size={15} color={organ === k ? SYSTEM_META[k].color : colors.textDim} />
+                <Text style={{ color: colors.text, fontWeight: "700" }}>{SYSTEM_META[k].label}</Text>
+              </Row>
             </Pressable>
           ))}
         </ScrollView>
@@ -102,14 +106,14 @@ export default function ChatScreen() {
               >
                 {!mine ? (
                   <Text style={{ color: SYSTEM_META[m.from as SystemKey].color, fontWeight: "800", fontSize: 12, marginBottom: 4 }}>
-                    {SYSTEM_META[m.from as SystemKey].emoji} {SYSTEM_META[m.from as SystemKey].label}
+                    {SYSTEM_META[m.from as SystemKey].label}
                   </Text>
                 ) : null}
                 <Text style={{ color: colors.text, fontSize: 15, lineHeight: 21 }}>{m.text}</Text>
               </View>
             );
           })}
-          {loading ? <Text style={{ color: colors.textDim }}>{SYSTEM_META[organ].emoji} is thinking…</Text> : null}
+          {loading ? <Text style={{ color: colors.textDim }}>{SYSTEM_META[organ].label} is thinking…</Text> : null}
         </ScrollView>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 16, gap: 8 }} style={{ flexGrow: 0 }}>
           {SUGGESTIONS.map((s) => (

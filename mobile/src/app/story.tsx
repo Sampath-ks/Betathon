@@ -1,6 +1,7 @@
 import { router } from "expo-router";
 import { useMemo } from "react";
-import { Share, Text, View } from "react-native";
+import { Pressable, Share, Text, View } from "react-native";
+import { Icon } from "@/components/Icon";
 import { PixelTwin } from "@/components/PixelTwin";
 import { Body, Button, Card, H1, Label, Row, Screen, Stat } from "@/components/ui";
 import { computeSystems, dayNutrients, twinScore, weakest } from "@/lib/engine";
@@ -56,7 +57,7 @@ export default function StoryScreen() {
 
   const share = () =>
     Share.share({
-      message: `🧍 My BodyVerse week\nTwin score ${data.avg}/100 (${delta >= 0 ? "+" : ""}${delta})\n🚶 ${data.steps.toLocaleString()} steps · 😴 ${data.sleep.toFixed(1)}h/night · 🏋️ ${data.workouts} workouts\nStrongest: ${SYSTEM_META[data.strongest].emoji} ${SYSTEM_META[data.strongest].label}`,
+      message: `My BodyVerse week\nTwin score ${data.avg}/100 (${delta >= 0 ? "+" : ""}${delta})\n${data.steps.toLocaleString()} steps · ${data.sleep.toFixed(1)}h sleep/night · ${data.workouts} workouts\nStrongest: ${SYSTEM_META[data.strongest].label}`,
     });
 
   const max = Math.max(...data.scores, 100);
@@ -64,14 +65,16 @@ export default function StoryScreen() {
     <Screen>
       <Row style={{ justifyContent: "space-between" }}>
         <Label>Your week in body</Label>
-        <Button title="✕" small variant="ghost" onPress={() => router.back()} />
+        <Pressable hitSlop={12} onPress={() => router.back()}>
+          <Icon name="close" size={22} />
+        </Pressable>
       </Row>
       <H1>Weekly body story</H1>
       <Card style={{ alignItems: "center", backgroundColor: colors.bgSoft }}>
-        <PixelTwin sprite={latestScan?.sprite ?? defaultSprite(profile.sex)} height={200} aura={scoreColor(data.avg)} bubble={delta >= 0 ? "📈" : "📉"} />
+        <PixelTwin sprite={latestScan?.sprite ?? defaultSprite(profile.sex)} height={200} aura={scoreColor(data.avg)} />
         <Text style={{ color: scoreColor(data.avg), fontSize: 44, fontWeight: "900", fontFamily: mono }}>{data.avg}</Text>
         <Text style={{ color: delta >= 0 ? colors.good : colors.bad, fontWeight: "800" }}>
-          {delta >= 0 ? "▲" : "▼"} {Math.abs(delta)} vs last week
+          {delta >= 0 ? "+" : "−"}{Math.abs(delta)} vs last week
         </Text>
       </Card>
       <Card>
@@ -94,19 +97,22 @@ export default function StoryScreen() {
         </Row>
         <Body>{narrative}</Body>
         <Body style={{ color: colors.accent2, fontWeight: "700" }}>
-          Next week's focus: {SYSTEM_META[data.weakestKey].emoji} {SYSTEM_META[data.weakestKey].label}
+          Next week's focus: {SYSTEM_META[data.weakestKey].label}
         </Body>
       </Card>
       <Card>
         <Label>Systems this week</Label>
         {SYSTEM_KEYS.map((k) => (
           <Row key={k} style={{ justifyContent: "space-between" }}>
-            <Body>{SYSTEM_META[k].emoji} {SYSTEM_META[k].label}</Body>
+            <Row gap={10}>
+              <Icon name={SYSTEM_META[k].icon} size={16} color={colors.textDim} />
+              <Body>{SYSTEM_META[k].label}</Body>
+            </Row>
             <Text style={{ color: scoreColor(data.systemAvg[k]), fontFamily: mono, fontWeight: "800" }}>{data.systemAvg[k]}</Text>
           </Row>
         ))}
       </Card>
-      <Button title="📤 Share my week" onPress={share} />
+      <Button title="Share my week" onPress={share} />
     </Screen>
   );
 }
